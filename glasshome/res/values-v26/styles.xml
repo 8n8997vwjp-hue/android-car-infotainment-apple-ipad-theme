@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 8+: no automatic "focus highlight" (the yellow box with yellow border) on any view -->
+    <style name="GlassTheme" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <item name="android:selectableItemBackground">@android:color/transparent</item>
+        <item name="android:selectableItemBackgroundBorderless">@android:color/transparent</item>
+        <item name="android:listSelector">@android:color/transparent</item>
+        <item name="android:listChoiceBackgroundIndicator">@android:color/transparent</item>
+        <!-- deeper shadows under every raised icon, card and button (Android's defaults, 4% / 19%, vanish on dark wallpapers) -->
+        <item name="android:ambientShadowAlpha">0.22</item>
+        <item name="android:spotShadowAlpha">0.55</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
+    </style>
+</resources>

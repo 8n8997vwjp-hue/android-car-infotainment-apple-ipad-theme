@@ -1,0 +1,140 @@
+<div align="center">
+
+# Glass Home
+
+**An iOS / CarPlay-style home screen for Android car head units.**
+Live weather on the glass, music with synced lyrics, iPhone-style call and volume banners, and a set-up that needs no computer.
+
+### [▶ Try the interactive demo](https://sunay08.github.io/glass-home/)
+
+Change the weather, play music, open the lyrics, pull down Control Center, turn the volume and take a call, right in your browser.
+
+![Glass Home demo](docs/screens/demo.gif)
+
+</div>
+
+---
+
+## What it does
+
+| | |
+|---|---|
+| ![Rain](docs/screens/rain.jpg) | **Weather you can see.** Live weather from Open-Meteo drawn over the whole screen: rain streaks over the icons and drops running down the glass, thunderstorms with lightning, snow, drizzle, forest fog drifting over the icons, sun by day and stars at night. Updates every 15 minutes and when you have driven more than 8 km. |
+| ![Lyrics](docs/screens/lyrics.jpg) | **Music and synced lyrics.** Bluetooth music from your phone, or any player on the unit: title, artist, album art and the song's progress. Full-screen Now Playing with time-synced lyrics that scroll with the song (tap a line to jump to it). |
+| ![Volume](docs/screens/volume.jpg) | **Volume like macOS.** A glass volume card at the top. The speaker's sound waves follow the level, and you can drag it with your finger. It covers the unit's own volume box completely. |
+| ![Control Center](docs/screens/control-center.jpg) | **Control Center.** Swipe down from the top edge, as on an iPhone. Wi-Fi, Bluetooth, Location and CarPlay switches, Now Playing, brightness and volume sliders, Dark Mode, StandBy, Auto Night, Equalizer, Lyrics, Settings and Navigation, on frosted glass over the blurred screen. |
+| ![Call](docs/screens/call.jpg) | **Calls stay a banner.** An iPhone-style banner with Answer and Decline. The call never takes over the whole screen, and when the reverse camera is on, the camera stays on screen. |
+
+<table>
+<tr>
+<td><img src="docs/screens/storm.jpg" alt="Thunderstorm"><br><sub>Thunderstorm</sub></td>
+<td><img src="docs/screens/snow.jpg" alt="Snow"><br><sub>Snow</sub></td>
+<td><img src="docs/screens/fog.jpg" alt="Fog"><br><sub>Fog</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screens/clear-day.jpg" alt="Clear day"><br><sub>Clear day</sub></td>
+<td><img src="docs/screens/clear-night.jpg" alt="Clear night"><br><sub>Clear night</sub></td>
+<td><img src="docs/screens/clouds.jpg" alt="Clouds"><br><sub>Clouds</sub></td>
+</tr>
+</table>
+
+The screenshots above come from the web demo. On the car it looks like this (wallpapers from Glass Walls, and the call and volume banners):
+
+![Wallpapers on the car](docs/screens/car-wallpapers.jpg)
+![Banners on the car](docs/screens/car-banners.jpg)
+
+### Also inside
+
+- **Glass Walls**, a wallpaper app with 33 wallpapers drawn in code (no image files), plus your own photos.
+- **Light, Dark or Automatic** theme (sunset to sunrise from your location), and night brightness after sunset.
+- **Your own start video.** The video of your own car plays when the car starts.
+- **Control Center, App Library, Dock, Stand-By clock, equalizer**, Wi-Fi and Bluetooth sheets, and an on-screen keyboard.
+- **Maps:** a live mini map, turn-by-turn from Google Maps' notifications, and speed from GPS.
+- **Made for slow hardware.** It runs smoothly on a 1 GB, quad-core Cortex-A7 (Mali-T820) unit with Android 8.1. The rain runs on its own GL thread at half resolution, and nothing redraws when nothing changes.
+
+## Install on a head unit (no computer needed)
+
+1. Download **GlassHome.apk** and **GlassWalls.apk** from [Releases](../../releases).
+2. Copy them to a pen drive, or send them to the unit.
+3. On the unit, open the File Manager and tap each APK. If it asks, allow installing from this source.
+4. Press **Home**, then choose **Glass Home** and **Always**.
+5. Glass Home shows a short **Set up** list. Press each **Turn On**, switch it on in Settings, then press Back.
+
+| Set-up step | What it's for |
+|---|---|
+| Notification access | Song title, artist and album art |
+| Show over other apps | Volume and call banners |
+| Usage access | Knowing when the reverse camera is on |
+| Modify system settings | Night brightness |
+| Location, contacts, phone, storage | Speed and weather, the phone book, calls, your start video and pictures |
+
+Developer options are **not** needed.
+
+### Your own start video and wallpapers
+
+- **Start video:** copy any video of your car into the folder **`GlassHome/Startup Video`** on the unit, or use *Appearance → Start video → Choose…*. The newest video in that folder plays, without sound, when the car starts. *Built-in* brings back the default start screen.
+- **Wallpapers:** copy pictures into **`GlassHome/Wallpapers`**. They appear in Glass Walls under *Yours*.
+
+### Which units
+
+Any Android 5+ head unit or tablet in landscape runs the home screen, music, weather, maps and wallpapers. Some features use the unit's own **TW / TOPWAY** system: the volume and call banners, the reverse camera, and Bluetooth music info from the unit's Bluetooth app. On other units those features simply stay off.
+
+## Build from source
+
+Builds run on **macOS** with plain shell scripts. There's no Gradle and no Android Studio project: `javac`, `d8` and `aapt2` are called directly.
+
+```bash
+./setup-build.sh          # one time: downloads a JDK and the Android build tools into ./tools
+./build.sh                # → GlassHome.apk
+./build-walls.sh          # → GlassWalls.apk
+./build-release.sh        # → release/ : the APKs to share (personal files left out)
+```
+
+**Signing.** The scripts make a keystore `glasshome.jks` on the first build. Put its password in a file named `signing.local`, which is never committed:
+
+```bash
+echo 'KS_PASS=your-password' > signing.local
+```
+
+Updates only install over an APK signed with the same key, so keep the keystore safe.
+
+### Developing on the car
+
+With wireless ADB on the unit:
+
+```bash
+./install-test.sh               # build, install, open each screen, take screenshots, save logcat
+./test-weather.sh               # run every weather mode on the unit, then: ./test-weather.sh real
+./relay.sh                      # lets a helper on this Mac run adb jobs on the car (leave it open)
+```
+
+Optional keys for Google map tiles and traffic: `./set-maps-key.sh AIza…`, `./set-traffic-key.sh …`. They are stored in `glasshome/assets/` and are git-ignored.
+
+### Code map
+
+| | |
+|---|---|
+| `glasshome/src/.../MainActivity.java` | The launcher: home, music, phone, calls, volume, weather fetch |
+| `RainGL.java` | Rain on the glass (OpenGL ES 2.0, own thread) |
+| `WeatherLayer.java`, `WeatherFront.java`, `LiveWeather.java` | Sky, clouds, lightning, fog banks; rain and snow in front of the icons |
+| `MusicUi.java`, `Lyrics.java`, `BtMusic.java`, `ArtCache.java` | Now Playing, synced lyrics, Bluetooth song info, album art |
+| `TopBanner.java` | The glass volume card and the call banner |
+| `Tw.java`, `Safety.java` | The unit's TW command service (calls, volume, reverse status) and the reverse-camera guard |
+| `SetupScreen.java` | The first-run set-up list |
+| `WallArt.java` | Wallpapers drawn in code (shared with Glass Walls) |
+| `glasswalls/` | The Glass Walls wallpaper app |
+| `docs/index.html` | The web demo (GitHub Pages) |
+
+## Credits
+
+- **Rain on the glass:** a port of [RainEffect](https://github.com/codrops/RainEffect) by Lucas Bebber for Codrops ([licence](http://tympanus.net/codrops/licensing/)). `assets/rain/drop-*.png` come from that demo.
+- **Font:** [Inter](https://github.com/rsms/inter) by Rasmus Andersson, under the SIL Open Font License 1.1 (`glasshome/assets/fonts/OFL.txt`).
+- **Weather:** [Open-Meteo](https://open-meteo.com). **Maps:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, OSRM, Photon and Nominatim.
+- **Album art and song length:** iTunes Search API and Deezer. **Lyrics:** [LRCLIB](https://lrclib.net), with other public sources as fallbacks.
+- The songs and lyrics in the web demo are made up for the demo.
+
+Glass Home is a personal project. It is not affiliated with Apple, Google or any car or head-unit maker. "CarPlay", "iOS" and "macOS" are trademarks of Apple Inc. and are mentioned only to describe the style.
+
+## License
+
+[MIT](LICENSE) for the code in this repository. The parts listed in *Credits* keep their own licences.

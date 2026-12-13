@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glass Home – interactive demo</title>
+<style>
+  @font-face { font-family: "Inter"; src: url("fonts/inter_regular.ttf"); font-weight: 400; }
+  @font-face { font-family: "Inter"; src: url("fonts/inter_medium.ttf"); font-weight: 500; }
+  @font-face { font-family: "Inter"; src: url("fonts/inter_semibold.ttf"); font-weight: 600; }
+  @font-face { font-family: "Inter"; src: url("fonts/inter_bold.ttf"); font-weight: 700; }
+  @font-face { font-family: "InterDisplay"; src: url("fonts/interdisplay_thin.ttf"); font-weight: 200; }
+  :root { --ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #0b0c10; color: #f2f2f5; font-family: var(--ui); }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 28px 16px 40px; gap: 22px; }
+  header { text-align: center; max-width: 900px; }
+  header h1 { margin: 0 0 6px; font-weight: 700; font-size: clamp(26px, 4vw, 40px); letter-spacing: -0.02em; }
+  header p { margin: 0; color: #a1a1aa; font-size: 15px; line-height: 1.5; }
+
+  /* the car's screen: drawn at 1280 x 720 like the unit, scaled to fit */
+  .bezel { width: min(1280px, 100%); aspect-ratio: 16 / 9; border-radius: 26px; padding: 14px; background: linear-gradient(#1b1c21, #0e0f12);
+           box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08); }
+  .fit { width: 100%; height: 100%; position: relative; overflow: hidden; border-radius: 14px; background: #000; }
+  .screen { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; overflow: hidden; user-select: none; }
+  .screen canvas { position: absolute; inset: 0; width: 1280px; height: 720px; pointer-events: none; }
+
+  .ui { position: absolute; inset: 0; }
+  .status { position: absolute; left: 28px; right: 28px; top: 18px; height: 110px; display: flex; align-items: flex-start; gap: 16px; }
+  .clock { font-family: "InterDisplay", var(--ui); font-weight: 200; font-size: 76px; line-height: 1; letter-spacing: -0.03em; text-shadow: 0 2px 14px rgba(0,0,0,.35); }
+  .clock small { font-family: var(--ui); font-size: 20px; font-weight: 400; margin-left: 4px; }
+  .date { font-size: 19px; opacity: .85; margin-top: 8px; }
+  .pills { display: flex; gap: 12px; margin-left: 18px; margin-top: 12px; flex: 1; }
+  .pill { height: 64px; border-radius: 20px; padding: 0 18px; display: flex; align-items: center; gap: 12px; min-width: 150px;
+          background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+  .pill b { font-size: 20px; font-weight: 600; display: block; }
+  .pill span { font-size: 14px; opacity: .75; }
+  .pill .ico { width: 34px; height: 34px; flex: none; }
+  .grid { position: absolute; left: 40px; top: 170px; width: 780px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 28px; }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 19px; font-weight: 500; text-shadow: 0 1px 6px rgba(0,0,0,.45); cursor: pointer; }
+  .app i { width: 112px; height: 112px; border-radius: 28px; display: grid; place-items: center; box-shadow: 0 10px 24px rgba(0,0,0,.35);
+           transition: transform .12s; }
+  .app:active i { transform: scale(.92); }
+  .app svg { width: 58px; height: 58px; }
+  .music { position: absolute; right: 28px; top: 160px; width: 390px; height: 390px; border-radius: 30px; padding: 22px; display: flex; flex-direction: column; align-items: center;
+           background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.24); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); cursor: pointer; }
+  .music canvas { position: static; width: 168px; height: 168px; border-radius: 22px; box-shadow: 0 14px 30px rgba(0,0,0,.45); pointer-events: auto; }
+  .music .t { margin-top: 14px; font-size: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .music .a { font-size: 17px; opacity: .75; margin-top: 2px; }
+  .bar { width: 100%; height: 6px; border-radius: 3px; background: rgba(255,255,255,.25); margin-top: 16px; overflow: hidden; }
+  .bar div { height: 100%; width: 0; background: #fff; border-radius: 3px; }
+  .times { width: 100%; display: flex; justify-content: space-between; font-size: 13px; opacity: .75; margin-top: 6px; }
+  .ctl { display: flex; align-items: center; gap: 44px; margin-top: 8px; }
+  .ctl button { background: none; border: 0; color: #fff; cursor: pointer; padding: 0; }
+  .ctl .play { width: 58px; height: 58px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; }
+  .dock { position: absolute; left: 14px; right: 14px; bottom: 12px; height: 112px; border-radius: 34px; display: flex; align-items: center; justify-content: space-around; padding: 0 18px;
+          background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px); }
+  .dock i { width: 86px; height: 86px; border-radius: 24px; display: grid; place-items: center; background: rgba(0,0,0,.35); }
+  .dock svg { width: 44px; height: 44px; }
+  .dock .sep { width: 1px; height: 64px; background: rgba(255,255,255,.25); }
+
+  /* full-screen Now Playing with synced lyrics */
+  .np { position: absolute; inset: 0; display: none; }
+  .np.on { display: block; animation: fade .35s ease; }
+  .np .bg { position: absolute; inset: -60px; background-size: cover; background-position: center; filter: blur(60px) saturate(1.4) brightness(.6); transform: scale(1.1); }
+  .np .left { position: absolute; left: 70px; top: 70px; width: 470px; display: flex; flex-direction: column; align-items: center; }
+  .np .left canvas { position: static; width: 360px; height: 360px; border-radius: 26px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+  .np .left .t { margin-top: 26px; font-size: 32px; font-weight: 700; }
+  .np .left .a { font-size: 20px; opacity: .75; margin-top: 4px; }
+  .np .left .bar { margin-top: 26px; height: 7px; }
+  .np .left .ctl { margin-top: 18px; gap: 70px; }
+  .np .lyr { position: absolute; left: 600px; right: 50px; top: 0; bottom: 0; overflow: hidden;
+             mask-image: linear-gradient(transparent, #000 22%, #000 70%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 70%, transparent); }
+  .np .lines { position: absolute; left: 0; right: 0; top: 0; transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+  .np .line { font-size: 40px; font-weight: 700; line-height: 1.22; margin: 0 0 26px; color: rgba(255,255,255,.32); filter: blur(1.2px);
+              transition: color .4s, filter .4s, transform .4s; transform-origin: left center; cursor: pointer; }
+  .np .line.now { color: #fff; filter: none; transform: scale(1.03); }
+  .np .line.past { color: rgba(255,255,255,.45); filter: blur(.6px); }
+  .np .close { position: absolute; right: 26px; top: 20px; width: 54px; height: 54px; border-radius: 50%; background: rgba(255,255,255,.18); border: 0; color: #fff; font-size: 26px; cursor: pointer; z-index: 2; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+  /* the banners at the top: volume (macOS Tahoe glass) and calls */
+  .hud { position: absolute; left: 50%; top: -14px; width: 752px; height: 184px; margin-left: -376px; border-radius: 40px; display: flex; align-items: center; gap: 30px; padding: 14px 56px 0 50px;
+         background: rgba(240,242,246,.58); border: 1.5px solid rgba(255,255,255,.75); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+         box-shadow: 0 10px 30px rgba(0,0,0,.25); transform: translateY(-200px); transition: transform .3s cubic-bezier(.2,.9,.2,1); color: #1d1d1f; }
+  .hud.on { transform: translateY(0); }
+  .night .hud { background: rgba(28,28,34,.6); border-color: rgba(255,255,255,.3); color: #fff; }
+  .hud svg { width: 84px; height: 84px; flex: none; }
+  .hud .track { flex: 1; height: 14px; border-radius: 7px; background: rgba(0,0,0,.18); overflow: hidden; }
+  .night .hud .track { background: rgba(255,255,255,.24); }
+  .hud .track div { height: 100%; background: currentColor; border-radius: 7px; transition: width .16s; }
+  .call { position: absolute; left: 50%; top: 0; width: 832px; height: 106px; margin-left: -416px; border-radius: 0 0 24px 24px; background: linear-gradient(#0a0a0c, #1c1c21);
+          display: flex; align-items: center; gap: 18px; padding: 0 22px 0 26px; transform: translateY(-120px); transition: transform .28s cubic-bezier(.2,.9,.2,1); box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  .call.on { transform: translateY(0); }
+  .call .av { width: 62px; height: 62px; border-radius: 50%; background: linear-gradient(#9a9aa2, #6c6c74); display: grid; place-items: center; font-weight: 600; font-size: 24px; }
+  .call .who { flex: 1; }
+  .call .who span { color: #a1a1aa; font-size: 17px; }
+  .call .who b { display: block; font-size: 27px; font-weight: 600; }
+  .call button { width: 66px; height: 66px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; }
+  .call .no { background: #ff3b30; } .call .yes { background: #34c759; }
+  .call button svg { width: 34px; height: 34px; }
+  /* Control Center: pulled down from the top edge, the screen behind blurred and dimmed (as in ControlCenter.java) */
+  .cc { position: absolute; inset: 0; display: none; place-items: center; backdrop-filter: blur(34px) saturate(1.3) brightness(.65); -webkit-backdrop-filter: blur(34px) saturate(1.3) brightness(.65);
+        background: rgba(16,20,24,.25); opacity: 0; transition: opacity .2s; z-index: 5; }
+  .cc.on { opacity: 1; }
+  .ccg { display: grid; grid-template-columns: repeat(6, 112px); grid-template-rows: repeat(4, 112px); gap: 20px; transform: translateY(-50px) scale(.94);
+         transition: transform .34s cubic-bezier(.3,1.35,.5,1); }
+  .cc.on .ccg { transform: none; }
+  .g { background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 10px 22px rgba(0,0,0,.22);
+       border-radius: 56px; position: relative; overflow: hidden; cursor: pointer; transition: transform .12s, background .2s; }
+  .g:active { transform: scale(.94); }
+  .g.white { background: rgba(255,255,255,.97); }
+  .pill2 { display: flex; align-items: center; padding: 0 22px 0 28px; gap: 18px; }
+  .pill2 svg { width: 40px; height: 40px; flex: none; }
+  .pill2 b { display: block; font-size: 19px; font-weight: 600; color: #fff; }
+  .pill2 span { font-size: 16px; color: rgba(255,255,255,.7); }
+  .pill2.white b { color: #1c1c1e; } .pill2.white span { color: rgba(28,28,30,.6); }
+  .circ { display: grid; place-items: center; }
+  .circ svg { width: 43px; height: 43px; }
+  .np2 { border-radius: 44px; padding: 24px 24px 16px; display: flex; flex-direction: column; }
+  .np2 .top { display: flex; align-items: center; gap: 14px; }
+  .np2 canvas { position: static; width: 72px; height: 72px; border-radius: 14px; box-shadow: 0 6px 14px rgba(0,0,0,.35); transition: transform .42s cubic-bezier(.3,1.6,.5,1); pointer-events: auto; }
+  .np2 b { display: block; font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+  .np2 span { font-size: 15px; color: rgba(255,255,255,.7); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+  .np2 .c3 { margin-top: auto; display: flex; justify-content: space-around; align-items: center; height: 64px; }
+  .np2 .c3 button { background: none; border: 0; cursor: pointer; padding: 6px; }
+  .cap { border-radius: 56px; touch-action: none; }
+  .cap .lvl { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.95); }
+  .cap svg { position: absolute; left: 50%; bottom: 28px; width: 52px; height: 52px; margin-left: -26px; }
+  .flash { position: absolute; inset: 0; background: #e8eeff; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+
+  /* the controls around the demo */
+  .panel { width: min(1280px, 100%); display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 16px; }
+  .box { background: #15161b; border: 1px solid #23242b; border-radius: 18px; padding: 16px 18px; }
+  .box h3 { margin: 0 0 12px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #8b8b95; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid #2d2e36; background: #1d1e24; color: #e8e8ec; border-radius: 999px; padding: 9px 15px; font: 500 14px var(--ui); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+  .chip:hover { background: #262730; }
+  .chip.on { background: #0a84ff; border-color: #0a84ff; color: #fff; }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; color: #b9b9c2; }
+  .row input[type=range] { flex: 1; accent-color: #0a84ff; }
+  .note { width: min(1280px, 100%); color: #7c7c86; font-size: 13px; line-height: 1.55; text-align: center; }
+  .note a { color: #8ab4ff; }
+  @media (max-width: 860px) { .panel { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Glass Home</h1>
+  <p>An iOS / CarPlay-style home screen for Android car head units. This is a live, interactive copy of it running in your browser:
+     change the weather, play music, open the lyrics, turn the volume or take a call.</p>
+</header>
+
+<div class="bezel"><div class="fit" id="fit">
+  <div class="screen" id="screen">
+    <canvas id="sky" width="1280" height="720"></canvas>
+    <div class="ui" id="home">
+      <div class="status">
+        <div><div class="clock" id="clock">12:41<small>PM</small></div><div class="date" id="date">Sun, Dec 13</div></div>
+        <div class="pills">
+          <div class="pill"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M5 17a8 8 0 1 1 14 0"/><path d="M12 13l4-4"/></svg><div><b id="speed">48 km/h</b><span>Speed</span></div></div>
+          <div class="pill" style="min-width:190px"><svg class="ico" id="wxIcon" viewBox="0 0 24 24"></svg><div><b id="temp">24°C</b><span id="wxName">Clear</span></div></div>
+          <div class="pill"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="#fff"/></svg><div><b>Wi-Fi</b><span>Phone</span></div></div>
+        </div>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="music" id="card" title="Open Now Playing">
+        <canvas id="art" width="336" height="336"></canvas>
+        <div class="t" id="title"></div><div class="a" id="artist"></div>
+        <div class="bar"><div id="prog"></div></div>
+        <div class="times"><span id="pos">0:00</span><span id="rem">-0:00</span></div>
+        <div class="ctl">
+          <button data-act="prev" aria-label="Previous"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M11 6v12L2 12zM21 6v12l-9-6z"/></svg></button>
+          <button class="play" data-act="play" aria-label="Play or pause"><svg width="26" height="26" viewBox="0 0 24 24" class="pp"><path d="M7 5l12 7-12 7z" fill="#111"/></svg></button>
+          <button data-act="next" aria-label="Next"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M13 6v12l9-6zM3 6v12l9-6z"/></svg></button>
+        </div>
+      </div>
+      <div class="dock" id="dock"></div>
+    </div>
+    <div class="np" id="np">
+      <div class="bg" id="npbg"></div>
+      <button class="close" id="npClose" aria-label="Close">⌄</button>
+      <div class="left">
+        <canvas id="art2" width="720" height="720"></canvas>
+        <div class="t" id="title2"></div><div class="a" id="artist2"></div>
+        <div class="bar"><div id="prog2"></div></div>
+        <div class="times"><span id="pos2">0:00</span><span id="rem2">-0:00</span></div>
+        <div class="ctl">
+          <button data-act="prev"><svg width="40" height="40" viewBox="0 0 24 24" fill="#fff"><path d="M11 6v12L2 12zM21 6v12l-9-6z"/></svg></button>
+          <button class="play" data-act="play" style="width:72px;height:72px"><svg width="30" height="30" viewBox="0 0 24 24" class="pp"><path d="M7 5l12 7-12 7z" fill="#111"/></svg></button>
+          <button data-act="next"><svg width="40" height="40" viewBox="0 0 24 24" fill="#fff"><path d="M13 6v12l9-6zM3 6v12l9-6z"/></svg></button>
+        </div>
+      </div>
+      <div class="lyr"><div class="lines" id="lines"></div></div>
+    </div>
+    <canvas id="front" width="1280" height="720"></canvas>
+    <div class="cc" id="cc"><div class="ccg" id="ccg"></div></div>
+    <div class="flash" id="flash"></div>
+    <div class="hud" id="hud"><svg id="spk" viewBox="0 0 84 84"></svg><div class="track"><div id="volFill"></div></div></div>
+    <div class="call" id="call">
+      <div class="av">MA</div>
+      <div class="who"><span id="callSub">Incoming call · +91 98765 43210</span><b>Maya</b></div>
+      <button class="no" id="decline" aria-label="Decline"><svg viewBox="0 0 24 24" fill="#fff" style="transform:rotate(135deg)"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/></svg></button>
+      <button class="yes" id="accept" aria-label="Answer"><svg viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/></svg></button>
+    </div>
+  </div>
+</div></div>
+
+<div class="panel">
+  <div class="box">
+    <h3>Weather</h3>
+    <div class="chips" id="wxChips"></div>
+    <div class="row">Intensity <input type="range" id="level" min="0.2" max="1" step="0.05" value="0.7"></div>
+    <div class="row"><span class="chips"><button class="chip" id="dayBtn">☀︎ Day</button><button class="chip" id="nightBtn">☾ Night</button></span></div>
+  </div>
+  <div class="box">
+    <h3>Music &amp; lyrics</h3>
+    <div class="chips">
+      <button class="chip" data-act="play">⏯ Play / Pause</button>
+      <button class="chip" data-act="next">⏭ Next song</button>
+      <button class="chip" id="lyrBtn">☰ Lyrics</button>
+    </div>
+    <div class="row" style="font-size:13px">Tap the music card for Now Playing. Tap a lyric line to jump to it.</div>
+  </div>
+  <div class="box">
+    <h3>Car</h3>
+    <div class="chips">
+      <button class="chip" id="volDown">🔉 Volume −</button>
+      <button class="chip" id="volUp">🔊 Volume +</button>
+      <button class="chip" id="callBtn">📞 Incoming call</button>
+      <button class="chip" id="ccBtn">▤ Control Center</button>
+    </div>
+    <div class="row" style="font-size:13px">Swipe down from the top of the screen for Control Center. Keyboard: ← → weather, ↑ ↓ volume, space play/pause, L lyrics, C Control Center.</div>
+  </div>
+</div>
+
+<p class="note">The real app is native Android (Java, no libraries) and runs on a 1 GB, quad-core Cortex-A7 head unit. This page imitates it with HTML canvas.
+Songs and lyrics here are made up for the demo. Rain on the glass in the app is a port of Codrops' RainEffect by Lucas Bebber.
+<a href="https://github.com/SUNAY08/glass-home">Source on GitHub</a></p>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- fit the 1280x720 screen into the page
+const screenEl = document.getElementById("screen"), fit = document.getElementById("fit");
+function scale() { const s = fit.clientWidth / 1280; screenEl.style.transform = `scale(${s})`; }
+addEventListener("resize", scale); scale();
+
+const W = 1280, H = 720;
+const sky = document.getElementById("sky").getContext("2d");
+const front = document.getElementById("front").getContext("2d");
+let night = false, level = 0.7;
+
+// ---------------------------------------------------------------- clock
+function clock() {
+  const d = new Date(); let h = d.getHours(), m = d.getMinutes();
+  const pm = h >= 12; h = h % 12 || 12;
+  document.getElementById("clock").innerHTML = `${h}:${String(m).padStart(2, "0")}<small>${pm ? "PM" : "AM"}</small>`;
+  document.getElementById("date").textContent = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+clock(); setInterval(clock, 10000);
+setInterval(() => { document.getElementById("speed").textContent = Math.round(42 + 10 * Math.sin(Date.now() / 4000)) + " km/h"; }, 1000);
+
+// ---------------------------------------------------------------- apps (generic icons, drawn here)
+const I = {
+  phone: '<path fill="#fff" d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/>',
+  music: '<path fill="#fff" d="M9 18V6l11-2v11.5a3 3 0 1 1-2-2.8V7.3L11 8.6v9.9A3 3 0 1 1 9 18z"/>',
+  maps: '<path fill="#fff" d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/>',
+  radio: '<g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M8 8a5.5 5.5 0 0 0 0 8M16 8a5.5 5.5 0 0 1 0 8"/></g><circle cx="12" cy="12" r="2" fill="#fff"/>',
+  video: '<rect x="3" y="6" width="18" height="12" rx="3" fill="#fff"/><path d="M10 9.5v5l4.5-2.5z" fill="#e5383b"/>',
+  pod: '<g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="10" r="3"/><path d="M12 13v8M6.3 15.5a8 8 0 1 1 11.4 0"/></g>',
+  gear: '<path fill="#fff" d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm8.6 5.4l1.9 1.5-2 3.4-2.3-.9a7.8 7.8 0 0 1-2.1 1.2L15.8 21h-3.9l-.4-2.4a7.8 7.8 0 0 1-2.1-1.2l-2.3.9-2-3.4 1.9-1.5a8 8 0 0 1 0-2.4L5.1 9.5l2-3.4 2.3.9a7.8 7.8 0 0 1 2.1-1.2l.4-2.4h3.9l.4 2.4a7.8 7.8 0 0 1 2.1 1.2l2.3-.9 2 3.4-1.9 1.5a8 8 0 0 1 0 2.4z" opacity=".95"/>',
+  cloud: '<path fill="#fff" d="M7 18a5 5 0 0 1-.6-10 6 6 0 0 1 11.3 1.6A4.3 4.3 0 0 1 17.5 18z"/>',
+  home: '<path fill="#5ac8fa" d="M12 3l9 8h-3v9h-4v-6h-4v6H6v-9H3z"/>',
+  nav: '<path fill="#0a84ff" d="M21 3L3 10.5l7.5 3 3 7.5z"/>',
+  moon: '<path fill="#fff" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+  sun: '<circle cx="12" cy="12" r="4.5" fill="#ffd60a"/><g stroke="#ffd60a" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g>',
+  vol: '<path fill="#64d2ff" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#64d2ff" stroke-width="2" fill="none" stroke-linecap="round"/>',
+};
+const apps = [["Phone", "phone", "linear-gradient(#5ef07a,#24c048)"], ["Music", "music", "linear-gradient(#ff5e7e,#fa2d48)"], ["Maps", "maps", "linear-gradient(#5ac8fa,#007aff)"],
+  ["Weather", "cloud", "linear-gradient(#4fa3ff,#1c63d6)"], ["Radio", "radio", "linear-gradient(#ffb340,#ff8a00)"], ["Videos", "video", "linear-gradient(#3a3a40,#1c1c1f)"],
+  ["Podcasts", "pod", "linear-gradient(#c56bff,#8e2de2)"], ["Settings", "gear", "linear-gradient(#a8a8b0,#6e6e76)"]];
+const svg = (k, sz) => `<svg viewBox="0 0 24 24" style="width:${sz}px;height:${sz}px">${I[k]}</svg>`;
+document.getElementById("grid").innerHTML = apps.map(([n, k, bg]) => `<div class="app" data-app="${n}"><i style="background:${bg}">${svg(k, 58)}</i>${n}</div>`).join("");
+document.getElementById("dock").innerHTML = ["home", "nav", "music", "phone"].map(k => `<i>${svg(k, 44)}</i>`).join("") + '<div class="sep"></div>'
+  + ["moon", "sun", "vol"].map(k => `<i>${svg(k, 44)}</i>`).join("");
+document.querySelector('[data-app="Weather"]').onclick = () => setWx((WX.indexOf(wx) + 1) % WX.length);
+document.querySelector('[data-app="Music"]').onclick = () => openNP(true);
+
+// ---------------------------------------------------------------- weather
+const WX = ["Clear", "Clouds", "Drizzle", "Rain", "Storm", "Snow", "Fog"];
+const TEMP = { Clear: 27, Clouds: 23, Drizzle: 19, Rain: 18, Storm: 16, Snow: -2, Fog: 9 };
+const WXICON = {
+  Clear: () => night ? '<path fill="#fff" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>' : I.sun,
+  Clouds: () => I.cloud, Drizzle: () => I.cloud + '<path d="M9 20l-.6 2M13 20l-.6 2" stroke="#9ad0ff" stroke-width="1.6" stroke-linecap="round"/>',
+  Rain: () => I.cloud.replace('d="M7 18', 'd="M7 15') + '<path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3" stroke="#9ad0ff" stroke-width="1.8" stroke-linecap="round"/>',
+  Storm: () => I.cloud.replace('d="M7 18', 'd="M7 15') + '<path d="M13 15l-3 4h3l-2 4" stroke="#ffd60a" stroke-width="1.8" fill="none" stroke-linejoin="round"/>',
+  Snow: () => '<g stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></g>',
+  Fog: () => '<g stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 9h16M2 13h20M5 17h14"/></g>',
+};
+let wx = "Rain";
+const chipBox = document.getElementById("wxChips");
+chipBox.innerHTML = WX.map((n, i) => `<button class="chip" data-wx="${i}">${n}</button>`).join("");
+chipBox.onclick = e => { const b = e.target.closest("[data-wx]"); if (b) setWx(+b.dataset.wx); };
+document.getElementById("level").oninput = e => { level = +e.target.value; resetParticles(); };
+document.getElementById("dayBtn").onclick = () => setNight(false);
+document.getElementById("nightBtn").onclick = () => setNight(true);
+
+function setWx(i) {
+  wx = WX[i];
+  chipBox.querySelectorAll(".chip").forEach((c, k) => c.classList.toggle("on", k === i));
+  document.getElementById("wxName").textContent = wx;
+  document.getElementById("temp").textContent = TEMP[wx] + "°C";
+  document.getElementById("wxIcon").innerHTML = WXICON[wx]();
+  resetParticles();
+  if (wx === "Storm") nextBolt = performance.now() + 1200;
+}
+function setNight(n) {
+  night = n;
+  document.body.classList.toggle("night", n);
+  screenEl.classList.toggle("night", n);
+  document.getElementById("dayBtn").classList.toggle("on", !n);
+  document.getElementById("nightBtn").classList.toggle("on", n);
+  document.getElementById("wxIcon").innerHTML = WXICON[wx]();
+}
+
+// wallpaper: a soft mesh of colour, the same family as the app's built-in ones
+const wall = document.createElement("canvas"); wall.width = W; wall.height = H;
+(function paintWall() {
+  const g = wall.getContext("2d");
+  const lin = g.createLinearGradient(0, 0, 0, H); lin.addColorStop(0, "#1a0e24"); lin.addColorStop(1, "#0b0d1f"); g.fillStyle = lin; g.fillRect(0, 0, W, H);
+  [[220, 90, 520, "rgba(242,169,59,.75)"], [1050, 160, 460, "rgba(194,24,91,.7)"], [760, 660, 540, "rgba(122,46,126,.8)"], [120, 640, 420, "rgba(58,28,110,.9)"]].forEach(([x, y, r, c]) => {
+    const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, c); rg.addColorStop(1, c.replace(/[\d.]+\)$/, "0)")); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
+})();
+
+// soft cloud puffs, drawn once
+function cloudSprite(w, h, dark) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d");
+  for (let i = 0; i < 18; i++) {
+    const x = w * (0.15 + Math.random() * 0.7), y = h * (0.45 + Math.random() * 0.3), r = h * (0.2 + Math.random() * 0.3);
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    const col = dark ? "70,74,88" : "255,255,255";
+    rg.addColorStop(0, `rgba(${col},.55)`); rg.addColorStop(1, `rgba(${col},0)`); g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  return c;
+}
+const clouds = Array.from({ length: 6 }, (_, i) => ({ x: Math.random() * W, y: -30 + Math.random() * 160, s: 0.6 + Math.random() * 0.7, v: 6 + Math.random() * 10, img: cloudSprite(520, 220, false), dark: cloudSprite(520, 220, true) }));
+
+// fog: value noise, stretched wide, drifting in banks (also in front of the icons, from the top)
+function fogTex() {
+  const w = 256, h = 96, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); const img = g.createImageData(w, h);
+  const R = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const noise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = R(xi % 16, yi), b = R((xi + 1) % 16, yi), c2 = R(xi % 16, yi + 1), d = R((xi + 1) % 16, yi + 1); return a + (b - a) * u + (c2 - a) * v + (a - b - c2 + d) * u * v; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let n = 0, amp = 0.5, f = 1 / 16; for (let o = 0; o < 4; o++) { n += amp * noise(x * f * 1, y * f * 2); amp *= 0.5; f *= 2; }
+    const edge = Math.sin(Math.PI * y / h); const a = Math.max(0, n * 1.5 - 0.45) * edge;
+    const i = (y * w + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = Math.min(255, a * 255);
+  }
+  g.putImageData(img, 0, 0); return c;
+}
+const fog = fogTex();
+function fogBank(ctx, now, top, bottom, speed, alpha, off) {
+  const w = 1600, x = -((now / 1000 * speed + off) % w);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(fog, x, top, w, bottom - top); ctx.drawImage(fog, x + w, top, w, bottom - top);
+  ctx.globalAlpha = 1;
+}
+
+// particles
+let drops = [], flakes = [], glass = [];
+function resetParticles() {
+  drops = []; flakes = []; glass = [];
+  const rainy = wx === "Rain" || wx === "Storm" || wx === "Drizzle";
+  const n = wx === "Storm" ? 420 : wx === "Rain" ? 120 + 260 * level : wx === "Drizzle" ? 60 + 90 * level : 0;
+  for (let i = 0; i < n; i++) drops.push(newDrop(true));
+  if (wx === "Snow") for (let i = 0; i < 60 + 120 * level; i++) flakes.push(newFlake(true));
+  if (rainy) for (let i = 0; i < (wx === "Drizzle" ? 70 : 140); i++) glass.push(newGlassDrop(true));
+}
+function newDrop(any) {
+  const heavy = wx === "Storm", fine = wx === "Drizzle";
+  return { x: Math.random() * (W + 200) - 100, y: any ? Math.random() * H : -40 - Math.random() * 200, v: (fine ? 700 : heavy ? 1500 : 1100) * (0.8 + Math.random() * 0.4),
+           len: fine ? 10 + Math.random() * 10 : 22 + Math.random() * 26, a: fine ? 0.35 : 0.55 + Math.random() * 0.3, z: Math.random() };
+}
+function newFlake(any) { return { x: Math.random() * W, y: any ? Math.random() * H : -20, r: 2 + Math.random() * 6, v: 25 + Math.random() * 55, ph: Math.random() * 7, rot: Math.random() * 6 }; }
+function newGlassDrop(any) {
+  return { x: Math.random() * W, y: any ? Math.random() * H : -10, r: Math.random() < 0.15 ? 7 + Math.random() * 7 : 2 + Math.random() * 4, vy: 0, slide: false, wob: Math.random() * 7, trail: [] };
+}
+
+// lightning
+let nextBolt = 0, bolt = null;
+function makeBolt() {
+  const pts = [[200 + Math.random() * 880, -10]];
+  while (pts[pts.length - 1][1] < H * (0.55 + Math.random() * 0.3)) { const [x, y] = pts[pts.length - 1]; pts.push([x + (Math.random() - 0.5) * 70, y + 20 + Math.random() * 35]); }
+  const branches = [];
+  for (let k = 0; k < 3; k++) { const s = pts[2 + Math.floor(Math.random() * (pts.length - 3))]; const b = [s.slice()];
+    for (let i = 0; i < 5; i++) { const [x, y] = b[b.length - 1]; b.push([x + (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 30), y + 15 + Math.random() * 25]); } branches.push(b); }
+  return { pts, branches, t: 0 };
+}
+const flashEl = document.getElementById("flash");
+function strike(now) {
+  bolt = makeBolt(); bolt.t = now;
+  const pulses = [[0, 0.75], [90, 0.1], [170, 0.55], [260, 0.05], [380, 0.35], [1100, 0]];
+  pulses.forEach(([d, o]) => setTimeout(() => { flashEl.style.transition = o ? "opacity 40ms" : "opacity 700ms"; flashEl.style.opacity = o; }, d));
+  nextBolt = now + 3500 + Math.random() * 5500;
+}
+
+// the moon as it is tonight: phase from the date (lit from the right while it grows, as seen from the north)
+const MOON_P = 29.530588853;
+function moonNow() { const d = (Date.now() - 947182440000) / 86400000; const age = ((d % MOON_P) + MOON_P) % MOON_P; return { lit: (1 - Math.cos(2 * Math.PI * age / MOON_P)) / 2, waxing: age < MOON_P / 2, age }; }
+function drawMoon(g, cx, cy, r) {
+  const m = moonNow();
+  g.save();
+  g.fillStyle = "rgba(221,228,245,.12)"; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();          // earthshine
+  if (m.lit > 0.02) {
+    g.translate(cx, cy); if (!m.waxing) g.scale(-1, 1);
+    const a = r * Math.abs(1 - 2 * m.lit);
+    g.beginPath(); g.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false);
+    g.ellipse(0, 0, a, r, 0, Math.PI / 2, -Math.PI / 2, m.lit < 0.5);
+    g.closePath(); g.shadowColor = `rgba(230,238,255,${0.3 + 0.6 * m.lit})`; g.shadowBlur = 30 * m.lit + 8;
+    const rg = g.createRadialGradient(-r * 0.3, -r * 0.35, 1, 0, 0, r * 1.4); rg.addColorStop(0, "#fbf8ee"); rg.addColorStop(1, "#d6d2c6");
+    g.fillStyle = rg; g.fill();
+  }
+  g.restore();
+}
+document.title = document.title;
+
+// draw loop
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  // ---- back: wallpaper, sky tint, sun / moon / stars, clouds, far fog
+  sky.drawImage(wall, 0, 0);
+  const dim = wx === "Storm" ? 0.5 : wx === "Rain" ? 0.3 : wx === "Clouds" || wx === "Fog" || wx === "Drizzle" ? 0.18 : 0;
+  if (night) { sky.fillStyle = "rgba(4,6,20,.55)"; sky.fillRect(0, 0, W, H); }
+  if (wx === "Snow") { sky.fillStyle = "rgba(180,200,230,.18)"; sky.fillRect(0, 0, W, H); }
+  if (dim) { sky.fillStyle = `rgba(20,24,36,${dim})`; sky.fillRect(0, 0, W, H); }
+  if (wx === "Clear") {
+    if (night) {
+      for (let i = 0; i < 90; i++) { const x = (i * 137.5) % W, y = (i * 59.3) % 420, tw = 0.5 + 0.5 * Math.sin(now / 600 + i); sky.fillStyle = `rgba(255,255,255,${0.25 + 0.6 * tw})`; sky.fillRect(x, y, 2, 2); }
+      const mg = sky.createRadialGradient(1080, 110, 30, 1080, 110, 220); mg.addColorStop(0, "rgba(220,230,255,.45)"); mg.addColorStop(1, "rgba(220,230,255,0)"); sky.fillStyle = mg; sky.fillRect(0, 0, W, H);
+      drawMoon(sky, 1080, 110, 34);
+    } else {
+      const sg = sky.createRadialGradient(1100, 60, 20, 1100, 60, 520); sg.addColorStop(0, "rgba(255,236,170,.85)"); sg.addColorStop(0.25, "rgba(255,190,90,.35)"); sg.addColorStop(1, "rgba(255,190,90,0)");
+      sky.fillStyle = sg; sky.fillRect(0, 0, W, H);
+      sky.save(); sky.translate(1100, 60); sky.rotate(now / 9000);
+      for (let i = 0; i < 12; i++) { sky.rotate(Math.PI / 6); const rg = sky.createLinearGradient(0, 0, 420, 0); rg.addColorStop(0, "rgba(255,240,200,.18)"); rg.addColorStop(1, "rgba(255,240,200,0)"); sky.fillStyle = rg; sky.beginPath(); sky.moveTo(0, -10); sky.lineTo(420, -40); sky.lineTo(420, 40); sky.lineTo(0, 10); sky.fill(); }
+      sky.restore();
+    }
+  }
+  if (wx !== "Clear") clouds.forEach(c => {
+    c.x += c.v * dt * (wx === "Storm" ? 2.5 : 1); if (c.x > W + 100) c.x = -560;
+    const dark = wx === "Storm" || wx === "Rain";
+    sky.globalAlpha = wx === "Fog" ? 0.5 : 0.85;
+    sky.drawImage(dark ? c.dark : c.img, c.x, c.y, 520 * c.s * 1.4, 220 * c.s * 1.4);
+    sky.globalAlpha = 1;
+  });
+  if (wx === "Fog") { fogBank(sky, now, 260, 620, 18, 0.55, 0); fogBank(sky, now, 380, 720, 30, 0.7, 500); }
+
+  // ---- front: over the icons
+  front.clearRect(0, 0, W, H);
+  if (bolt && now - bolt.t < 1300) {
+    const a = Math.max(0, 1 - (now - bolt.t) / 1300);
+    const line = (p, w, al) => { front.strokeStyle = `rgba(235,240,255,${al})`; front.lineWidth = w; front.beginPath(); front.moveTo(p[0][0], p[0][1]); p.forEach(q => front.lineTo(q[0], q[1])); front.stroke(); };
+    front.save(); front.shadowColor = "rgba(160,190,255,.9)"; front.shadowBlur = 24; line(bolt.pts, 4, a); bolt.branches.forEach(b => line(b, 2, a * 0.7)); front.restore();
+  }
+  if (wx === "Storm" && now > nextBolt) strike(now);
+  // falling rain: white streaks, slanted
+  const slant = wx === "Storm" ? 0.25 : 0.12;
+  front.lineCap = "round";
+  for (const d of drops) {
+    d.y += d.v * dt; d.x += d.v * slant * dt;
+    if (d.y > H + 40) Object.assign(d, newDrop(false));
+    const g = front.createLinearGradient(d.x, d.y - d.len, d.x + d.len * slant, d.y);
+    g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, `rgba(244,248,255,${d.a})`);
+    front.strokeStyle = g; front.lineWidth = 1 + d.z * 1.6;
+    front.beginPath(); front.moveTo(d.x - d.len * slant, d.y - d.len); front.lineTo(d.x, d.y); front.stroke();
+  }
+  // drops on the glass: still, then one slides down now and then, leaving a thin wet trail
+  for (const g of glass) {
+    if (!g.slide && g.r > 6 && Math.random() < 0.002) g.slide = true;
+    if (g.slide) { g.vy = Math.min(220, g.vy + 300 * dt); g.y += g.vy * dt; g.x += Math.sin(now / 200 + g.wob) * 0.4; g.trail.push([g.x, g.y]); if (g.trail.length > 40) g.trail.shift(); }
+    if (g.y > H + 20) Object.assign(g, newGlassDrop(false), { y: Math.random() * 200 });
+    if (g.trail.length > 1) { front.strokeStyle = "rgba(255,255,255,.10)"; front.lineWidth = g.r * 0.5; front.beginPath(); front.moveTo(g.trail[0][0], g.trail[0][1]); g.trail.forEach(p => front.lineTo(p[0], p[1])); front.stroke(); }
+    const rg = front.createRadialGradient(g.x - g.r * 0.35, g.y - g.r * 0.4, g.r * 0.1, g.x, g.y, g.r);
+    rg.addColorStop(0, "rgba(255,255,255,.75)"); rg.addColorStop(0.35, "rgba(200,215,235,.18)"); rg.addColorStop(0.85, "rgba(10,14,24,.28)"); rg.addColorStop(1, "rgba(255,255,255,.35)");
+    front.fillStyle = rg; front.beginPath(); front.ellipse(g.x, g.y, g.r * 0.92, g.r, 0, 0, 7); front.fill();
+  }
+  if (Math.random() < 0.3 && glass.length && (wx === "Rain" || wx === "Storm")) { const g = glass[Math.floor(Math.random() * glass.length)]; if (!g.slide) { g.x = Math.random() * W; g.y = Math.random() * H; g.r = 2 + Math.random() * 6; } }
+  // snow: six-armed flakes drifting and turning
+  for (const f of flakes) {
+    f.y += f.v * dt; f.x += Math.sin(now / 1200 + f.ph) * 18 * dt; f.rot += dt * 0.6;
+    if (f.y > H + 10) Object.assign(f, newFlake(false));
+    front.save(); front.translate(f.x, f.y); front.rotate(f.rot); front.strokeStyle = "rgba(255,255,255,.9)"; front.lineWidth = Math.max(1, f.r / 4);
+    for (let k = 0; k < 6; k++) { front.rotate(Math.PI / 3); front.beginPath(); front.moveTo(0, 0); front.lineTo(f.r * 2, 0); front.moveTo(f.r, 0); front.lineTo(f.r * 1.4, f.r * 0.4); front.moveTo(f.r, 0); front.lineTo(f.r * 1.4, -f.r * 0.4); front.stroke(); }
+    front.restore();
+  }
+  // fog in front: wisps drifting over the top of the icons
+  if (wx === "Fog") { fogBank(front, now, -40, 300, 26, 0.45 + 0.3 * level, 900); fogBank(front, now, 120, 420, 40, 0.25 * level, 300); }
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- music (made-up songs, art drawn here)
+const SONGS = [
+  { t: "Glass Road", a: "The Night Drives", c: ["#ff4fa3", "#2f6bff", "#0a0f2e"], dur: 182,
+    lyr: [[0, "♪"], [6, "Headlights writing on the open road"], [12, "Every mile a line I never wrote"], [18, "City's fading in the rear-view glass"], [24, "Hold the wheel and let the moment pass"],
+          [31, "Oh, we're driving through the rain"], [37, "Wipers keeping time again"], [43, "Every light a little flame"], [49, "Calling out your name"],
+          [56, "♪"], [62, "Radio is humming something slow"], [68, "Mountains in the mirror, white with snow"], [74, "Tell me where the quiet highways go"], [80, "Tell me, I already know"],
+          [87, "Oh, we're driving through the rain"], [93, "Wipers keeping time again"], [99, "Every light a little flame"], [105, "Calling out your name"], [112, "♪"]] },
+  { t: "Monsoon Radio", a: "Hill Station", c: ["#30e3a0", "#38b6ff", "#04161c"], dur: 205,
+    lyr: [[0, "♪"], [5, "Clouds roll down the valley floor"], [11, "Tea is steaming by the door"], [17, "Pine trees whisper, rivers roar"], [23, "Monsoon's knocking, wanting more"],
+          [30, "Turn it up, the static sings"], [36, "Rain on every road it brings"], [42, "Little drops like silver strings"], [48, "Turn it up, the static sings"], [55, "♪"]] },
+  { t: "Neon After Midnight", a: "City Lights", c: ["#ffb347", "#ff3d7f", "#1c1020"], dur: 194,
+    lyr: [[0, "♪"], [4, "Neon bleeding on the wet street"], [10, "Bassline moving with my heartbeat"], [16, "Every signal turning green for me"], [22, "After midnight, we are free"],
+          [29, "Keep on rolling, don't look back"], [35, "Chrome and thunder on the track"], [41, "Stars are hiding, sky is black"], [47, "Keep on rolling, don't look back"], [54, "♪"]] },
+];
+let si = 0, playing = true, pos = 0;
+function drawArt(cv, s) {
+  const g = cv.getContext("2d"), w = cv.width, h = cv.height;
+  g.fillStyle = s.c[2]; g.fillRect(0, 0, w, h);
+  [[0.2, 0.25, 0.75, s.c[0]], [0.85, 0.7, 0.8, s.c[1]], [0.5, 1.05, 0.6, s.c[0]]].forEach(([x, y, r, c]) => {
+    const rg = g.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * w); rg.addColorStop(0, c); rg.addColorStop(1, c + "00"); g.fillStyle = rg; g.fillRect(0, 0, w, h); });
+  g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = w * 0.012;
+  for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(w * 0.5, h * 0.62, w * (0.12 + i * 0.07), Math.PI, 2 * Math.PI); g.stroke(); }
+  g.fillStyle = "rgba(255,255,255,.92)"; g.font = `700 ${w * 0.075}px Inter, sans-serif`; g.fillText(s.t.toUpperCase(), w * 0.07, h * 0.15);
+}
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function loadSong(i) {
+  si = (i + SONGS.length) % SONGS.length; pos = 0; const s = SONGS[si];
+  ["title", "title2"].forEach(id => document.getElementById(id).textContent = s.t);
+  ["artist", "artist2"].forEach(id => document.getElementById(id).textContent = s.a);
+  drawArt(document.getElementById("art"), s); drawArt(document.getElementById("art2"), s);
+  document.getElementById("npbg").style.backgroundImage = `url(${document.getElementById("art2").toDataURL()})`;
+  document.getElementById("lines").innerHTML = s.lyr.map(([t, l], k) => `<p class="line" data-k="${k}">${l}</p>`).join("");
+  lastLine = -1;
+}
+function setPlay(p) { playing = p; document.querySelectorAll(".pp").forEach(e => e.innerHTML = p ? '<rect x="6" y="5" width="4" height="14" rx="1" fill="#111"/><rect x="14" y="5" width="4" height="14" rx="1" fill="#111"/>' : '<path d="M7 5l12 7-12 7z" fill="#111"/>'); }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return; e.stopPropagation();
+  const a = b.dataset.act; if (a === "play") setPlay(!playing); else if (a === "next") loadSong(si + 1); else if (a === "prev") pos > 3 ? pos = 0 : loadSong(si - 1);
+}, true);
+let lastLine = -1;
+function musicTick() {
+  const s = SONGS[si];
+  if (playing) { pos += 0.25; if (pos >= Math.min(s.dur, s.lyr[s.lyr.length - 1][0] + 8)) loadSong(si + 1); }
+  const f = pos / s.dur;
+  ["prog", "prog2"].forEach(id => document.getElementById(id).style.width = (f * 100) + "%");
+  ["pos", "pos2"].forEach(id => document.getElementById(id).textContent = fmt(pos));
+  ["rem", "rem2"].forEach(id => document.getElementById(id).textContent = "-" + fmt(s.dur - pos));
+  let k = 0; s.lyr.forEach(([t], i) => { if (pos >= t) k = i; });
+  if (k !== lastLine) {
+    lastLine = k;
+    const lines = document.querySelectorAll("#lines .line");
+    lines.forEach((l, i) => { l.classList.toggle("now", i === k); l.classList.toggle("past", i < k); });
+    const cur = lines[k]; if (cur) document.getElementById("lines").style.transform = `translateY(${260 - cur.offsetTop}px)`;
+  }
+}
+setInterval(musicTick, 250);
+document.getElementById("lines").onclick = e => { const l = e.target.closest(".line"); if (l) { pos = SONGS[si].lyr[+l.dataset.k][0]; setPlay(true); } };
+const np = document.getElementById("np"), home = document.getElementById("home");
+function openNP(on) { np.classList.toggle("on", on); home.style.display = on ? "none" : ""; lastLine = -1; }
+document.getElementById("card").onclick = () => openNP(true);
+document.getElementById("npClose").onclick = () => openNP(false);
+document.getElementById("lyrBtn").onclick = () => openNP(!np.classList.contains("on"));
+
+// ---------------------------------------------------------------- volume: the Tahoe glass card, speaker waves follow the level
+let vol = 23, volTimer = 0;
+const hud = document.getElementById("hud");
+function speaker(f) {
+  const waves = f <= 0 ? 0 : f < 0.34 ? 1 : f < 0.67 ? 2 : 3;
+  let s = '<path fill="currentColor" d="M10 32h12l16-14q3-2 3 2v44q0 4-3 2L22 52H10q-3 0-3-3V35q0-3 3-3z"/>';
+  for (let i = 0; i < 3; i++) { const r = 14 + 12 * i; s += `<path d="M${46 + r * Math.cos(-0.73)} ${42 + r * Math.sin(-0.73)} A${r} ${r} 0 0 1 ${46 + r * Math.cos(0.73)} ${42 + r * Math.sin(0.73)}" stroke="currentColor" stroke-width="5.5" fill="none" stroke-linecap="round" style="opacity:${i < waves ? 1 : 0};transition:opacity .18s"/>`; }
+  if (f <= 0) s += '<path d="M10 12l58 60" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>';
+  document.getElementById("spk").innerHTML = s;
+}
+function volume(d) {
+  vol = Math.max(0, Math.min(40, vol + d));
+  document.getElementById("volFill").style.width = (vol / 40 * 100) + "%"; speaker(vol / 40);
+  hud.classList.add("on"); clearTimeout(volTimer); volTimer = setTimeout(() => hud.classList.remove("on"), 2600);
+}
+document.getElementById("volUp").onclick = () => volume(+2);
+document.getElementById("volDown").onclick = () => volume(-2);
+hud.querySelector(".track").addEventListener("pointerdown", e => {
+  const t = e.currentTarget, set = ev => { const r = t.getBoundingClientRect(); vol = Math.round(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * 40); volume(0); };
+  set(e); t.setPointerCapture(e.pointerId); t.onpointermove = set; t.onpointerup = () => t.onpointermove = null;
+});
+
+// ---------------------------------------------------------------- call: a banner at the top, never the whole screen
+const call = document.getElementById("call"); let callT = 0, callTimer = 0;
+document.getElementById("callBtn").onclick = () => {
+  document.getElementById("callSub").textContent = "Incoming call · +91 98765 43210"; document.getElementById("accept").style.display = ""; call.classList.add("on"); };
+document.getElementById("accept").onclick = () => {
+  document.getElementById("accept").style.display = "none"; callT = 0; clearInterval(callTimer);
+  callTimer = setInterval(() => document.getElementById("callSub").textContent = fmt(++callT), 1000); document.getElementById("callSub").textContent = "0:00"; };
+document.getElementById("decline").onclick = () => { clearInterval(callTimer); document.getElementById("callSub").textContent = "Call ended"; setTimeout(() => call.classList.remove("on"), 900); };
+
+// ---------------------------------------------------------------- Control Center (same layout as ControlCenter.java: 6 x 4 cells of 112, gaps of 20)
+const G = {
+  wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0" stroke="C" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="12" cy="19.5" r="1.4" fill="C"/>',
+  bt: '<path d="M7 7l10 10-5 4V3l5 4L7 17" stroke="C" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  nav: '<path fill="C" d="M21 3L3 10.5l7.5 3 3 7.5z"/>',
+  play: '<path fill="C" d="M7 4.5l13 7.5-13 7.5z"/>',
+  crescent: '<path fill="C" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+  moon: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="C" stroke-width="2"/><path d="M12 7.5V12l3 2" stroke="C" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  suncloud: '<circle cx="9" cy="8" r="3.2" fill="C"/><path d="M9 2v1.3M3 8h1.3M4.8 3.8l.9.9M13.2 3.8l-.9.9" stroke="C" stroke-width="1.6" stroke-linecap="round"/><path fill="C" d="M8 20a4 4 0 0 1-.5-8 5 5 0 0 1 9.4 1.3A3.4 3.4 0 0 1 16.6 20z"/>',
+  eq: '<path d="M6 4v16M12 4v16M18 4v16" stroke="C" stroke-width="2" stroke-linecap="round"/><rect x="3.5" y="13" width="5" height="3.2" rx="1.6" fill="C"/><rect x="9.5" y="6.5" width="5" height="3.2" rx="1.6" fill="C"/><rect x="15.5" y="10.5" width="5" height="3.2" rx="1.6" fill="C"/>',
+  quote: '<path fill="C" d="M7.5 7A3.5 3.5 0 0 0 4 10.5 3.5 3.5 0 0 0 7 14c-.3 1.8-1.4 3-3 3.6l.5 1.4C8 18 10.5 15 11 10.5A3.5 3.5 0 0 0 7.5 7zm9 0A3.5 3.5 0 0 0 13 10.5 3.5 3.5 0 0 0 16 14c-.3 1.8-1.4 3-3 3.6l.5 1.4C17 18 19.5 15 20 10.5A3.5 3.5 0 0 0 16.5 7z"/>',
+  gear: I.gear.replace('fill="#fff"', 'fill="C"'),
+  sun: '<circle cx="12" cy="12" r="4.2" fill="C"/><g stroke="C" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g>',
+  speaker: '<path fill="C" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="C" stroke-width="2" fill="none" stroke-linecap="round"/>',
+};
+const gsvg = (k, col) => `<svg viewBox="0 0 24 24">${G[k].replace(/="C"/g, `="${col}"`)}</svg>`;
+const CC = [   // id, kind, glyph, tint, row, col, cols, rows, name, status, on
+  ["wifi", "pill", "wifi", "#0a84ff", 0, 0, 2, 1, "Wi-Fi", "Phone", true],
+  ["bt", "pill", "bt", "#0a84ff", 1, 0, 2, 1, "Bluetooth", "iPhone", true],
+  ["gps", "pill", "nav", "#30d158", 2, 0, 2, 1, "Location", "Always On", true],
+  ["cp", "pill", "play", "#ff9f0a", 3, 0, 2, 1, "CarPlay", "Tap to open", false],
+  ["np", "np", "", "", 0, 2, 2, 2],
+  ["bright", "cap", "sun", "#ffc21a", 0, 4, 1, 2],
+  ["vol", "cap", "speaker", "#0a84ff", 0, 5, 1, 2],
+  ["dark", "circ", "crescent", "#5e5ce6", 2, 2, 1, 1, "Dark Mode"],
+  ["standby", "circ", "moon", "#ff9f0a", 2, 3, 1, 1, "StandBy"],
+  ["autonight", "circ", "suncloud", "#ff9f0a", 2, 4, 1, 1, "Auto Night", "", true],
+  ["eqb", "circ", "eq", "#ff375f", 2, 5, 1, 1, "Equalizer", "", true],
+  ["lyrics", "circ", "quote", "#0a84ff", 3, 2, 1, 1, "Lyrics"],
+  ["settings", "circ", "gear", "#8e8e93", 3, 3, 1, 1, "Settings"],
+  ["navp", "pill", "nav", "#0a84ff", 3, 4, 2, 1, "Navigation", "Maps", false],
+];
+const ccState = {}; let bright = 0.85;
+const ccEl = document.getElementById("cc"), ccg = document.getElementById("ccg");
+ccg.innerHTML = CC.map(([id, kind, gl, tint, r, c, cs, rs, name]) => {
+  const pos = `grid-row:${r + 1}/span ${rs};grid-column:${c + 1}/span ${cs}`;
+  if (kind === "np") return `<div class="g np2" id="cc-np" style="${pos}"><div class="top"><canvas id="art3" width="144" height="144"></canvas><div><b id="t3"></b><span id="a3"></span></div></div>
+    <div class="c3"><button data-act="prev">${gsvg("play", "#fff").replace("<svg", '<svg style="width:30px;height:30px;transform:scaleX(-1)"')}</button><button data-act="play" id="pp3"></button><button data-act="next">${gsvg("play", "#fff").replace("<svg", '<svg style="width:30px;height:30px"')}</button></div></div>`;
+  if (kind === "cap") return `<div class="g cap" id="cc-${id}" style="${pos}"><div class="lvl"></div>${gsvg(gl, tint)}</div>`;
+  if (kind === "pill") return `<div class="g pill2" id="cc-${id}" style="${pos}" title="${name}"><span class="ic"></span><div><b>${name}</b><span class="st"></span></div></div>`;
+  return `<div class="g circ" id="cc-${id}" style="${pos}" title="${name}"></div>`;
+}).join("");
+function ccRender() {
+  ccState.dark = night;
+  CC.forEach(([id, kind, gl, tint, r, c, cs, rs, name, status]) => {
+    const el = document.getElementById("cc-" + id), on = !!ccState[id];
+    if (kind === "pill") { el.classList.toggle("white", on); el.querySelector(".ic").innerHTML = gsvg(gl, on ? tint : "#fff");
+      el.querySelector(".st").textContent = id === "wifi" || id === "bt" ? (on ? status : "Off") : id === "gps" ? (on ? "Always On" : "Off") : status; }
+    if (kind === "circ") { el.classList.toggle("white", on); el.innerHTML = gsvg(gl, on ? tint : "#fff"); }
+  });
+  document.querySelector("#cc-bright .lvl").style.height = (bright * 100) + "%";
+  document.querySelector("#cc-vol .lvl").style.height = (vol / 40 * 100) + "%";
+  const s = SONGS[si]; document.getElementById("t3").textContent = s.t; document.getElementById("a3").textContent = s.a;
+  drawArt(document.getElementById("art3"), s);
+  document.getElementById("art3").style.transform = playing ? "none" : "scale(.86)";
+  document.getElementById("pp3").innerHTML = playing ? '<svg width="36" height="36" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="#fff"/><rect x="14" y="5" width="4" height="14" rx="1" fill="#fff"/></svg>'
+    : `<svg width="36" height="36" viewBox="0 0 24 24">${G.play.replace(/="C"/g, '="#fff"')}</svg>`;
+}
+CC.forEach(([id, kind, , , , , , , , , on]) => { if (on) ccState[id] = true; });
+function openCC(on) { if (on) { ccRender(); ccEl.style.display = "grid"; requestAnimationFrame(() => ccEl.classList.add("on")); }
+  else { ccEl.classList.remove("on"); setTimeout(() => { if (!ccEl.classList.contains("on")) ccEl.style.display = "none"; }, 220); } }
+ccEl.addEventListener("click", e => {
+  if (e.target === ccEl) return openCC(false);                       // tap the blurred part: close
+  const el = e.target.closest(".g"); if (!el || e.target.closest("[data-act]")) { setTimeout(ccRender, 0); return; }
+  const id = el.id.slice(3);
+  if (id === "np" || id === "lyrics") { openCC(false); openNP(true); return; }
+  if (id === "navp" || id === "settings" || id === "cp" || id === "standby") { openCC(false); return; }
+  if (id === "dark") { setNight(!night); } else if (["wifi", "bt", "gps", "autonight", "eqb"].includes(id)) ccState[id] = !ccState[id];
+  ccRender();
+});
+function capDrag(id, apply) {
+  const el = document.getElementById("cc-" + id);
+  el.addEventListener("pointerdown", e => {
+    e.stopPropagation(); el.setPointerCapture(e.pointerId);
+    const set = ev => { const r = el.getBoundingClientRect(); apply(Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height))); ccRender(); };
+    set(e); el.onpointermove = set; el.onpointerup = () => el.onpointermove = null;
+  });
+}
+capDrag("bright", f => { bright = f; screenEl.style.filter = `brightness(${0.35 + 0.65 * f})`; });
+capDrag("vol", f => { vol = Math.round(f * 40); document.getElementById("volFill").style.width = (vol / 40 * 100) + "%"; speaker(vol / 40); });
+document.getElementById("ccBtn").onclick = () => openCC(!ccEl.classList.contains("on"));
+// swipe down from the top edge opens it, swipe up closes (as on the unit)
+let swipeY = null;
+screenEl.addEventListener("pointerdown", e => { const r = screenEl.getBoundingClientRect(); swipeY = (e.clientY - r.top) / (r.height / 720) < 70 || ccEl.classList.contains("on") ? e.clientY : null; });
+addEventListener("pointerup", e => { if (swipeY == null) return; const d = e.clientY - swipeY, k = screenEl.getBoundingClientRect().height / 720; swipeY = null;
+  if (d > 60 * k && !ccEl.classList.contains("on")) openCC(true); else if (d < -70 * k && ccEl.classList.contains("on")) openCC(false); });
+
+// ---------------------------------------------------------------- keys
+addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") setWx((WX.indexOf(wx) + 1) % WX.length);
+  else if (e.key === "ArrowLeft") setWx((WX.indexOf(wx) + WX.length - 1) % WX.length);
+  else if (e.key === "ArrowUp") volume(+1); else if (e.key === "ArrowDown") volume(-1);
+  else if (e.key === " ") setPlay(!playing); else if (e.key.toLowerCase() === "c") openCC(!ccEl.classList.contains("on")); else if (e.key.toLowerCase() === "l") openNP(!np.classList.contains("on")); else return;
+  e.preventDefault();
+});
+
+// start
+loadSong(0); setPlay(true); setNight(false); setWx(WX.indexOf("Rain")); speaker(vol / 40);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

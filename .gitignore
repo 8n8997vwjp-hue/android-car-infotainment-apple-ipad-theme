@@ -1,0 +1,29 @@
+# build output
+build/
+build-walls/
+build-release/
+release/
+*.apk
+*.idsig
+*.zip
+
+# signing: never commit the keystore or its password
+*.jks
+*.keystore
+signing.local
+
+# local tools and the car's own files
+tools/
+platform-tools/
+backup/
+logs/
+relay/
+_old/
+
+# personal: your car's start screen pictures/video, map keys, pictures you added for yourself
+glasshome/assets/welcome-*
+glasshome/assets/maps-key.txt
+glasshome/assets/traffic-key.txt
+glasswalls/assets/picks/
+
+.DS_Store

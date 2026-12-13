@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.glasshome.walls">
+
+    <!-- writes the chosen picture to /sdcard/GlassHome/wallpaper.jpg, where Glass Home reads it -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <!-- "Set as system wallpaper" -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
+    <application
+        android:label="Glass Walls"
+        android:icon="@mipmap/ic_walls"
+        android:allowBackup="false"
+        android:hardwareAccelerated="true"
+        android:theme="@style/WallsTheme">
+        <activity
+            android:name=".MainActivity"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- hands a wallpaper to other apps when you share it -->
+        <provider
+            android:name=".ShareProvider"
+            android:authorities="com.glasshome.walls.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

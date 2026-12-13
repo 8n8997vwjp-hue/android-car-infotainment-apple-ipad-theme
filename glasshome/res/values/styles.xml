@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same look as before (Theme.Black, full screen), minus the old yellow/orange selector
+         that Android draws on a tapped or focused button. -->
+    <style name="GlassTheme" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <item name="android:selectableItemBackground">@android:color/transparent</item>
+        <item name="android:selectableItemBackgroundBorderless">@android:color/transparent</item>
+        <item name="android:listSelector">@android:color/transparent</item>
+        <item name="android:listChoiceBackgroundIndicator">@android:color/transparent</item>
+        <!-- deeper shadows under every raised icon, card and button (Android's defaults, 4% / 19%, vanish on dark wallpapers) -->
+        <item name="android:ambientShadowAlpha">0.22</item>
+        <item name="android:spotShadowAlpha">0.55</item>
+    </style>
+</resources>
