@@ -27,14 +27,14 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <application
-        android:label="Glass Home"
+        android:label="iPad Theme"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:theme="@style/GlassTheme">
 
         <activity
             android:name=".MainActivity"
-            android:label="Glass Home"
+            android:label="iPad Theme"
             android:theme="@style/GlassTheme"
             android:screenOrientation="sensorLandscape"
             android:launchMode="singleTask"
@@ -77,7 +77,7 @@
 
         <service
             android:name=".MediaListener"
-            android:label="Glass Home music"
+            android:label="iPad Theme music"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

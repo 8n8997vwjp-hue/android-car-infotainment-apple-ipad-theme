@@ -1,27 +1,27 @@
 <div align="center">
 
-# Glass Drive
+# Apple iPad Theme for Android Car Infotainment
 
-**Premium infotainment for any Android car head unit, free.**
+**A free iPad / CarPlay-style launcher for Android car head units (Topway TS10 / TS18 and similar).**
 
 Your cheap Android stereo looks like a cheap Android stereo: a grid of stock icons and a blue
-settings bar. Glass Drive replaces the **whole screen** with a polished, glass-style interface:
+settings bar. This theme replaces the **whole screen** with a clean, Apple iPad-style interface:
 the home screen, Now Playing with synced lyrics, Control Center, calls, volume and the weather.
 It feels like a premium car's infotainment system. It's one APK, with no subscription, no ads and no computer needed.
 
-### [▶ Try the interactive demo](https://sunay08.github.io/glass-drive/)
+### [▶ Try the interactive demo](https://sunay08.github.io/android-car-infotainment-apple-ipad-theme/)
 
 Change the weather, play music, open the lyrics, pull down Control Center, turn the volume and take a call, right in your browser.
 
-![Glass Drive demo](docs/screens/demo.gif)
+![Apple iPad Theme demo](docs/screens/demo.gif)
 
 </div>
 
 ---
 
-## Why Glass Drive
+## Why this theme
 
-| A typical Android head unit | With Glass Drive |
+| A typical Android head unit | With the Apple iPad Theme |
 |---|---|
 | A stock Android launcher with a grid of icons | A designed home screen: big clock, speed, weather and music, plus a glass Dock |
 | A basic music page, often without album art | Now Playing with album art, the song's progress and **synced lyrics** |
@@ -30,7 +30,7 @@ Change the weather, play music, open the lyrics, pull down Control Center, turn 
 | Weather in a small widget, if there is one at all | **The weather on the whole screen**: rain on the glass, lightning, snow, fog, sun, stars and tonight's moon |
 | Settings buried in menus | **Control Center**, one swipe down |
 
-It isn't a skin or an icon pack. Glass Drive is a complete home screen, written from scratch for these units. It changes everything you see, and leaves the unit's radio, Bluetooth and reverse camera working underneath.
+It isn't a skin or an icon pack. This theme is a complete home screen, written from scratch for these units. It changes everything you see, and leaves the unit's radio, Bluetooth and reverse camera working underneath.
 
 ## What it does
 
@@ -71,11 +71,11 @@ The screenshots above come from the web demo. On the car it looks like this (wal
 
 ## Install on a head unit (no computer needed)
 
-1. Download **GlassHome.apk** and **GlassWalls.apk** from [Releases](../../releases).
+1. Download **Apple-iPad-Theme.apk** and **iPad-Wallpapers.apk** from [Releases](../../releases).
 2. Copy them to a pen drive, or send them to the unit.
 3. On the unit, open the File Manager and tap each APK. If it asks, allow installing from this source.
-4. Press **Home**, then choose **Glass Home** and **Always**.
-5. Glass Home shows a short **Set up** list. Press each **Turn On**, switch it on in Settings, then press Back.
+4. Press **Home**, then choose **iPad Theme** and **Always**.
+5. The theme shows a short **Set up** list. Press each **Turn On**, switch it on in Settings, then press Back.
 
 | Set-up step | What it's for |
 |---|---|
@@ -102,8 +102,8 @@ Builds run on **macOS** with plain shell scripts. There's no Gradle and no Andro
 
 ```bash
 ./setup-build.sh          # one time: downloads a JDK and the Android build tools into ./tools
-./build.sh                # → GlassHome.apk
-./build-walls.sh          # → GlassWalls.apk
+./build.sh                # → Apple-iPad-Theme.apk
+./build-walls.sh          # → iPad-Wallpapers.apk
 ./build-release.sh        # → release/ : the APKs to share (personal files left out)
 ```
 
@@ -131,7 +131,7 @@ Optional keys for Google map tiles and traffic: `./set-maps-key.sh AIza…`, `./
 
 | | |
 |---|---|
-| `glasshome/src/.../MainActivity.java` (the app is called *Glass Home* on the unit) | The launcher: home, music, phone, calls, volume, weather fetch |
+| `glasshome/src/.../MainActivity.java` (the app is called *iPad Theme* on the unit) | The launcher: home, music, phone, calls, volume, weather fetch |
 | `RainGL.java` | Rain on the glass (OpenGL ES 2.0, own thread) |
 | `WeatherLayer.java`, `WeatherFront.java`, `LiveWeather.java` | Sky, clouds, lightning, fog banks; rain and snow in front of the icons |
 | `MusicUi.java`, `Lyrics.java`, `BtMusic.java`, `ArtCache.java` | Now Playing, synced lyrics, Bluetooth song info, album art |
@@ -139,7 +139,7 @@ Optional keys for Google map tiles and traffic: `./set-maps-key.sh AIza…`, `./
 | `Tw.java`, `Safety.java` | The unit's TW command service (calls, volume, reverse status) and the reverse-camera guard |
 | `SetupScreen.java` | The first-run set-up list |
 | `WallArt.java` | Wallpapers drawn in code (shared with Glass Walls) |
-| `glasswalls/` | The Glass Walls wallpaper app |
+| `glasswalls/` | The iPad Wallpapers app |
 | `docs/index.html` | The web demo (GitHub Pages) |
 
 ## Credits
@@ -150,7 +150,7 @@ Optional keys for Google map tiles and traffic: `./set-maps-key.sh AIza…`, `./
 - **Album art and song length:** iTunes Search API and Deezer. **Lyrics:** [LRCLIB](https://lrclib.net), with other public sources as fallbacks.
 - The songs and lyrics in the web demo are made up for the demo.
 
-Glass Drive is a free personal project. It is not affiliated with Apple, Google or any car or head-unit maker. "CarPlay", "iOS" and "macOS" are trademarks of Apple Inc. and are mentioned only to describe the style.
+This is a free personal project. It is not affiliated with or endorsed by Apple, Google or any car or head-unit maker. "Apple", "iPad", "CarPlay", "iOS" and "macOS" are trademarks of Apple Inc. and are mentioned only to describe the style.
 
 ## License
 

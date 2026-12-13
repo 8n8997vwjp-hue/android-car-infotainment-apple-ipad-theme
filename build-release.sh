@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the copies of Glass Home and Glass Walls you can give to other people, into release/.
+# Builds the copies of the iPad Theme and iPad Wallpapers apps you can give to other people, into release/.
 # Uses build.sh and build-walls.sh on a cleaned copy. Left out of these copies:
 #   - your car photo, your logo and your start video (glasshome/assets/welcome-*)
 #   - your Google Maps / traffic keys (assets/maps-key.txt, traffic-key.txt)
@@ -16,21 +16,21 @@ rm -f "$R"/glasshome/assets/welcome-car.png "$R"/glasshome/assets/welcome-intro.
       "$R"/glasshome/assets/maps-key.txt "$R"/glasshome/assets/traffic-key.txt
 rm -rf "$R/glasswalls/assets/picks"
 echo "release" > "$R/glasshome/assets/release.txt"
-GH_SRC="$R/glasshome" GH_APK="release/GlassHome.apk" GH_BUILD="$R/build" bash build.sh
-GW_SRC="$R/glasswalls" GW_APK="release/GlassWalls.apk" GW_BUILD="$R/build-walls" bash build-walls.sh
+GH_SRC="$R/glasshome" GH_APK="release/Apple-iPad-Theme.apk" GH_BUILD="$R/build" bash build.sh
+GW_SRC="$R/glasswalls" GW_APK="release/iPad-Wallpapers.apk" GW_BUILD="$R/build-walls" bash build-walls.sh
 cat > release/HOW-TO-INSTALL.txt <<'TXT'
-Glass Home for Android car head units
+Apple iPad Theme for Android car head units
 
-1. Copy GlassHome.apk and GlassWalls.apk to a pen drive (or send them to the unit).
-2. On the unit, open the File Manager and tap GlassHome.apk. If it asks, allow installing from this source.
-   Do the same for GlassWalls.apk (the wallpaper app).
-3. Press Home and choose Glass Home, then "Always".
-4. Glass Home shows a short "Set up" list: press each "Turn On", switch it on in Settings, press Back.
+1. Copy Apple-iPad-Theme.apk and iPad-Wallpapers.apk to a pen drive (or send them to the unit).
+2. On the unit, open the File Manager and tap Apple-iPad-Theme.apk. If it asks, allow installing from this source.
+   Do the same for iPad-Wallpapers.apk (the wallpaper app).
+3. Press Home and choose iPad Theme, then "Always".
+4. The theme shows a short "Set up" list: press each "Turn On", switch it on in Settings, press Back.
 
 Your own start video: copy a video of your car into the folder  GlassHome/Startup Video  on the unit
 (or use Appearance > Start video > Choose...). The newest video in that folder plays when the car starts.
 
-Your own wallpapers: copy pictures into  GlassHome/Wallpapers  - they appear in Glass Walls under "Yours".
+Your own wallpapers: copy pictures into  GlassHome/Wallpapers  - they appear in iPad Wallpapers under "Yours".
 
 Volume and call banners, reverse camera and Bluetooth music info use the unit's own TW / TOPWAY system;
 on other head units those parts simply stay off and everything else works.

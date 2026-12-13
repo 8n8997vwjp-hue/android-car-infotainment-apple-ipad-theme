@@ -51,7 +51,7 @@ final class SetupScreen {
         overlay.addView(card, cl);
 
         TextView title = Ui.text(a, 30, Ui.WHITE, Ui.MED);
-        title.setText("Set up Glass Home");
+        title.setText("Set up iPad Theme");
         card.addView(title);
         TextView sub = Ui.text(a, 16, Ui.DIM, Ui.REG);
         sub.setSingleLine(false);
@@ -69,7 +69,7 @@ final class SetupScreen {
         svl.topMargin = Ui.dp(14);
         card.addView(sv, svl);
 
-        steps.add(new Step(Glyphs.HOME, "Glass Home as your Home screen", "Choose Glass Home, then “Always”") {
+        steps.add(new Step(Glyphs.HOME, "iPad Theme as your Home screen", "Choose iPad Theme, then “Always”") {
             boolean ok() {
                 ResolveInfo r = a.getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
                 return r != null && r.activityInfo != null && a.getPackageName().equals(r.activityInfo.packageName);

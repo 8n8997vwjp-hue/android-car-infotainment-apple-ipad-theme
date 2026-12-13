@@ -85,7 +85,7 @@ public final class MainActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(text("Wallpapers", 32, 0xFFFFFFFF, true));
-        titles.addView(text("Tap one to preview it, then set it on Glass Home or share it", 16, 0xB3FFFFFF, false));
+        titles.addView(text("Tap one to preview it, then set it on iPad Theme or share it", 16, 0xB3FFFFFF, false));
         head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
         TextView create = pill("Create", 0x33FFFFFF, 0xFFFFFFFF);
         create.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showCreate(); } });
@@ -228,7 +228,7 @@ public final class MainActivity extends Activity {
         g.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
         bar.setBackground(g);
         bar.setElevation(dp(16));
-        TextView set = pill("Set on Glass Home", 0xFF0A84FF, 0xFFFFFFFF);
+        TextView set = pill("Set on iPad Theme", 0xFF0A84FF, 0xFFFFFFFF);
         set.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { setOnGlassHome(w, full[0]); } });
         bar.addView(set, size(230, 54));
         TextView sys = pill("Set as system wallpaper", 0x33FFFFFF, 0xFFFFFFFF);
@@ -297,7 +297,7 @@ public final class MainActivity extends Activity {
                             @Override public void run() {
                                 if (e2 != null) { toast("Couldn't save: " + e2); return; }
                                 sendBroadcast(new Intent(ACTION_SET).setPackage(GLASS_HOME));
-                                toast("Glass Home wallpaper set: " + w.name);
+                                toast("iPad Theme wallpaper set: " + w.name);
                             }
                         });
                     }
@@ -313,7 +313,7 @@ public final class MainActivity extends Activity {
         pendingSet = null;
         pendingBmp = null;
         if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED && w != null) setOnGlassHome(w, b);
-        else toast("Glass Walls needs storage access to give Glass Home the picture");
+        else toast("iPad Wallpapers needs storage access to give iPad Theme the picture");
     }
 
     private void setSystem(final Walls.Wall w, Bitmap have) {

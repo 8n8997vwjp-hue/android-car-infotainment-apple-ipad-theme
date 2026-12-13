@@ -72,10 +72,10 @@ final class Welcome {
     static void prepareFolders(Context c) {
         try {
             note(introDir(), "Put a video of your car here (mp4, mkv, 3gp, webm, mov).\n"
-                    + "Glass Home plays it when the car starts, without sound. The newest video in this folder is used.\n"
+                    + "iPad Theme plays it when the car starts, without sound. The newest video in this folder is used.\n"
                     + "Remove it (or press \"Built-in\" in Appearance) to go back to the built-in start screen.\n");
             note(wallsDir(), "Put your own pictures here (jpg or png).\n"
-                    + "They show up in Glass Walls under \"Yours\" - pick one there to make it the wallpaper.\n");
+                    + "They show up in iPad Wallpapers under \"Yours\" - pick one there to make it the wallpaper.\n");
         } catch (Throwable ignored) {}
     }
 

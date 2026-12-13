@@ -131,7 +131,7 @@ final class AppearanceScreen {
         more.setText("More\u2026");
         more.setGravity(Gravity.CENTER);
         more.setBackground(new Ui.Glass(Ui.dp(20), 0x40FFFFFF));
-        more.setContentDescription("More wallpapers in Glass Walls");
+        more.setContentDescription("More wallpapers in iPad Wallpapers");
         more.setClickable(true);
         Ui.pressable(more);
         more.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { a.openWalls(); } });

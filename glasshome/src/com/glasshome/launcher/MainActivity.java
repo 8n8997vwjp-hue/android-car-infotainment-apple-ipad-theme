@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
     /** Opens Glass Walls; if it isn't installed, says how to get it. */
     void openWalls() {
         Intent i = getPackageManager().getLaunchIntentForPackage(WALLS_PKG);
-        if (i == null) { Toast.makeText(this, "Install Glass Walls (GlassWalls.apk) to get more wallpapers", Toast.LENGTH_LONG).show(); return; }
+        if (i == null) { Toast.makeText(this, "Install iPad Wallpapers (iPad-Wallpapers.apk) to get more wallpapers", Toast.LENGTH_LONG).show(); return; }
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
     }
 
