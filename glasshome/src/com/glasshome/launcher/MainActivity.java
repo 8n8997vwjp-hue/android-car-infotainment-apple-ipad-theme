@@ -3037,6 +3037,7 @@ public class MainActivity extends Activity {
                 if (GpsGuard.ensureOn(c) && resumed) startGps();
                 return;
             }
+            if (ConnectivityManager.CONNECTIVITY_ACTION.equals(i.getAction()) && isOnline()) weatherOnline();
             updateClock();
             updateRadios();
         }
@@ -3309,22 +3310,73 @@ public class MainActivity extends Activity {
     /** Where and when the weather was last asked for (a new place gets new weather). */
     private double wxLat, wxLon;
     private long wxAt;
+    /** Last good answer (elapsedRealtime), a fetch running now, and how many tries failed in a row. */
+    private long wxOkAt;
+    private volatile boolean wxBusy;
+    private int wxFails;
+    private boolean wxCacheShown;
+
+    private final Runnable wxRetry = new Runnable() { @Override public void run() { fetchWeather(); } };
+
+    /** Internet just came up (hotspot joined after ignition): ask right away instead of waiting for the next retry. */
+    private void weatherOnline() {
+        if (wxBusy) return;
+        if (wxOkAt == 0 || SystemClock.elapsedRealtime() - wxOkAt > 15 * 60_000L) {
+            ui.removeCallbacks(wxRetry);
+            ui.postDelayed(wxRetry, 1500);         // let DNS settle a moment after the link comes up
+        }
+    }
+
+    /** The weather saved last time, shown at once on start so the top row never sits at "--°C" (up to 6 h old). */
+    private void showCachedWeather() {
+        if (wxCacheShown || tempTv == null || weatherGlyph == null) return;
+        wxCacheShown = true;
+        android.content.SharedPreferences p = getSharedPreferences("weather", MODE_PRIVATE);
+        long at = p.getLong("at", 0);
+        if (at == 0 || System.currentTimeMillis() - at > 6 * 3600_000L) return;
+        applyWeather(p.getInt("t", 0), p.getInt("code", 0), p.getBoolean("day", true), p.getString("place", null));
+    }
+
+    private void applyWeather(int t, int code, boolean isDay, String place) {
+        if (tempTv == null || weatherGlyph == null) return;
+        tempTv.setText(t + "°C");
+        int g = weatherGlyphFor(code, isDay);
+        weatherGlyph.color = g == Glyphs.SUN ? 0xFFFFD60A : g == Glyphs.MOON ? 0xFFE5E5EA : 0xFFF2F2F7;
+        if (weatherLayer != null && !testWx) weatherLayer.set(code, isDay);
+        weatherGlyph.set(g);
+        weatherGlyph.invalidate();
+        if (place != null && placeTv != null) placeTv.setText(place);
+        if (homeTop != null) homeTop.requestLayout();
+    }
 
     private void fetchWeather() {
+        showCachedWeather();
+        if (wxBusy) return;                        // one request at a time: loops, GPS and the network don't stack up
+        ui.removeCallbacks(wxRetry);
+        if (lastLoc == null && lm != null && hasLocation()) {       // GPS not fixed yet: use the last known place, not the default
+            try {
+                lastLoc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                if (lastLoc == null) lastLoc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+            } catch (Exception ignored) {}
+        }
+        if (!isOnline()) { retryWeather(); return; }   // no internet yet: weatherOnline() fires the moment it connects
         final double lat = lastLoc != null ? lastLoc.getLatitude() : 28.73;
         final double lon = lastLoc != null ? lastLoc.getLongitude() : 77.78;
         final boolean real = lastLoc != null;
         if (real) weatherFromGps = true;
         wxLat = lat; wxLon = lon; wxAt = SystemClock.elapsedRealtime();
+        wxBusy = true;
         new Thread(new Runnable() {
             @Override public void run() {
+                HttpURLConnection c = null;
                 try {
                     URL u = new URL(String.format(Locale.US,
                             "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=temperature_2m,weather_code,is_day",
                             lat, lon));
-                    HttpURLConnection c = (HttpURLConnection) u.openConnection();
-                    c.setConnectTimeout(10000);
-                    c.setReadTimeout(10000);
+                    c = (HttpURLConnection) u.openConnection();
+                    c.setConnectTimeout(6000);
+                    c.setReadTimeout(6000);
+                    c.setUseCaches(false);
                     BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
                     StringBuilder sb = new StringBuilder();
                     String line;
@@ -3334,31 +3386,45 @@ public class MainActivity extends Activity {
                     final int t = (int) Math.round(cur.getDouble("temperature_2m"));
                     final int code = cur.getInt("weather_code");
                     final boolean isDay = cur.optInt("is_day", 1) == 1;
-                    String place = null;
+                    // show it now: the place name (Geocoder can be slow on the unit) follows on its own
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            wxBusy = false; wxFails = 0; wxOkAt = SystemClock.elapsedRealtime();
+                            applyWeather(t, code, isDay, null);
+                        }
+                    });
+                    getSharedPreferences("weather", MODE_PRIVATE).edit().putLong("at", System.currentTimeMillis())
+                            .putInt("t", t).putInt("code", code).putBoolean("day", isDay).apply();
                     if (real && Geocoder.isPresent()) {
                         try {
                             List<Address> a = new Geocoder(MainActivity.this, EN).getFromLocation(lat, lon, 1);
-                            if (a != null && !a.isEmpty()) place = a.get(0).getLocality();
+                            final String fp = a != null && !a.isEmpty() ? a.get(0).getLocality() : null;
+                            if (fp != null) {
+                                getSharedPreferences("weather", MODE_PRIVATE).edit().putString("place", fp).apply();
+                                ui.post(new Runnable() {
+                                    @Override public void run() {
+                                        placeTv.setText(fp);
+                                        if (homeTop != null) homeTop.requestLayout();
+                                    }
+                                });
+                            }
                         } catch (Exception ignored) {}
                     }
-                    final String fp = place;
-                    ui.post(new Runnable() {
-                        @Override public void run() {
-                            tempTv.setText(t + "°C");
-                            int g = weatherGlyphFor(code, isDay);
-                            weatherGlyph.color = g == Glyphs.SUN ? 0xFFFFD60A : g == Glyphs.MOON ? 0xFFE5E5EA : 0xFFF2F2F7;
-                            if (weatherLayer != null && !testWx) weatherLayer.set(code, isDay);
-                            weatherGlyph.set(g);
-                            weatherGlyph.invalidate();
-                            if (fp != null) placeTv.setText(fp);
-                            if (homeTop != null) homeTop.requestLayout();
-                        }
-                    });
                 } catch (Exception e) {
-                    ui.postDelayed(new Runnable() { @Override public void run() { fetchWeather(); } }, 5 * 60 * 1000);
+                    ui.post(new Runnable() { @Override public void run() { wxBusy = false; retryWeather(); } });
+                } finally {
+                    if (c != null) c.disconnect();
                 }
             }
         }).start();
+    }
+
+    /** Failed or offline: try again soon (10 s, 20 s, 40 s … at most 2 min), not after 5 minutes. */
+    private void retryWeather() {
+        long d = Math.min(120_000L, 10_000L << Math.min(wxFails, 4));
+        wxFails++;
+        ui.removeCallbacks(wxRetry);
+        ui.postDelayed(wxRetry, d);
     }
 
     /** Open-Meteo weather code -> icon; clear and partly cloudy follow day / night like iOS. */
