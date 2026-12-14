@@ -113,7 +113,7 @@ final class WeatherLayer extends View {
             case SUN: sun(c, w, h, t); if (partly) clouds(c, w, h, dt, 0x2EFFFFFF); frame = 33; break;
             case CLEAR_NIGHT: stars(c, w, h, t); moon(c, w, h, 1f); boolean streak = shooting(c, w, h); if (partly) clouds(c, w, h, dt, 0x1AFFFFFF);
                 frame = streak ? 16 : 50; break;          // twinkling needs 20 fps; full rate only while a star falls
-            case CLOUDS: if (night) moon(c, w, h, 0.55f); clouds(c, w, h, dt, night ? 0x26FFFFFF : 0x4DFFFFFF); frame = 33; break;
+            case CLOUDS: if (night) moon(c, w, h, 0.85f); clouds(c, w, h, dt, night ? 0x26FFFFFF : 0x4DFFFFFF); frame = 33; break;
             case FOG: fog(c, w, h); frame = 50; break;
             case STORM: rain(c, w, h, dt, true); frame = fallingRain ? 33 : 16; break;
             case SNOW: clouds(c, w, h, dt, 0x22FFFFFF); LiveWeather.snow(c, 0, 0, w, h, dt, flakes, 0.3f + 0.7f * level); frame = 33; break;
@@ -203,9 +203,13 @@ final class WeatherLayer extends View {
     /** How much of the disc is lit tonight, 0 (new moon) .. 1 (full moon). */
     static float moonFraction(long ms) { return (float) ((1 - Math.cos(2 * Math.PI * moonAge(ms) / 29.530588853)) / 2); }
 
+    /** The home screen's weather text: the moon is drawn just under it (it used to hide behind the top-right buttons). */
+    android.view.View moonAnchor;
+    private final int[] at = new int[2], me = new int[2];
+
     private void moon(Canvas c, float w, float h, float alpha) {
         long nowMs = System.currentTimeMillis(), day = nowMs / 3_600_000L;    // redrawn once an hour, as it changes
-        int r = Ui.dp(30);
+        int r = Ui.dp(34);                                                    // a bit bigger than before (30)
         if (moonBmp == null || day != moonDay) {
             moonDay = day;
             double age = moonAge(nowMs);
@@ -214,25 +218,27 @@ final class WeatherLayer extends View {
         }
         if (moonLit < 0.02f) return;                                          // new moon: nothing to see
         float cx = w * 0.84f, cy = h * 0.16f;
+        android.view.View a = moonAnchor;
+        if (a != null && a.isShown() && a.getHeight() > 0) {
+            a.getLocationInWindow(at);
+            getLocationInWindow(me);
+            cx = at[0] - me[0] + a.getWidth() / 2f;
+            cy = at[1] - me[1] + a.getHeight() + r + Ui.dp(10);              // just below "Mountain View"
+        }
         bmp.setAlpha(Math.round(255 * alpha));
         c.drawBitmap(moonBmp, cx - moonBmp.getWidth() / 2f, cy - moonBmp.getHeight() / 2f, bmp);
         bmp.setAlpha(255);
     }
 
-    /** The moon at radius r: a soft glow as bright as the lit part, the dark part faintly there, seas on the lit part. */
+    /** The moon at radius r: only its lit shape, bright, with a soft halo around that shape and faint seas on it. */
     static Bitmap drawMoon(int r, float lit, boolean waxing) {
         int pad = r * 3, size = 2 * pad;
         Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         float cx = pad, cy = pad;
         Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
-        int glow = Math.round(70 * lit);                                       // full moon glows, a crescent hardly
-        q.setShader(new RadialGradient(cx, cy, pad, new int[]{(glow << 24) | 0xE6EEFF, (glow / 3 << 24) | 0xE6EEFF, 0x00E6EEFF},
-                new float[]{0.3f, 0.55f, 1f}, Shader.TileMode.CLAMP));
-        c.drawCircle(cx, cy, pad, q);
-        q.setShader(null);
-        q.setColor(0x1FDDE4F5);                                                 // earthshine: the dark side just shows
-        c.drawCircle(cx, cy, r, q);
+        // only the lit shape shows: the dark side stays as dark as the sky around it (no faint full disc, no
+        // round glow lighting it up); the glow is a soft halo that follows the lit shape itself
         // the lit part: the bright limb on one side, the shadow line (half an ellipse) on the other
         Path litPath = new Path();
         float a = r * Math.abs(1 - 2 * lit);
@@ -246,15 +252,19 @@ final class WeatherLayer extends View {
             m.setScale(-1, 1, cx, cy);
             litPath.transform(m);
         }
+        q.setMaskFilter(new android.graphics.BlurMaskFilter(r * 0.45f, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        q.setColor(((int) (60 + 50 * lit) << 24) | 0xF2F4FF);                  // halo around the bright part only
+        c.drawPath(litPath, q);
+        q.setMaskFilter(null);
         c.save();
         c.clipPath(litPath);
-        q.setShader(new RadialGradient(cx - r * 0.3f, cy - r * 0.35f, r * 1.4f, 0xFFFBF8EE, 0xFFD6D2C6, Shader.TileMode.CLAMP));
+        q.setShader(new RadialGradient(cx - r * 0.3f, cy - r * 0.35f, r * 1.4f, 0xFFFFFFFC, 0xFFEDEAE0, Shader.TileMode.CLAMP));
         c.drawCircle(cx, cy, r, q);
         q.setShader(null);
         float[][] seas = {{-0.25f, -0.3f, 0.32f}, {0.2f, -0.15f, 0.26f}, {0.05f, 0.25f, 0.3f}, {-0.35f, 0.2f, 0.18f}, {0.35f, 0.35f, 0.14f}};
         for (float[] m : seas) {                                                // the darker "seas", soft-edged
             float mx = cx + m[0] * r, my = cy + m[1] * r, mr = m[2] * r;
-            q.setShader(new RadialGradient(mx, my, mr, 0x33807A6E, 0x00807A6E, Shader.TileMode.CLAMP));
+            q.setShader(new RadialGradient(mx, my, mr, 0x22807A6E, 0x00807A6E, Shader.TileMode.CLAMP));
             c.drawCircle(mx, my, mr, q);
         }
         q.setShader(null);

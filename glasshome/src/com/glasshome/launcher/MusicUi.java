@@ -209,6 +209,7 @@ final class MusicUi {
         boolean horizontal;
         int glyph = Glyphs.SPEAKER;                 // SUN for the brightness slider
         int tint;                                   // Control Center: the symbol's own colour (yellow sun, blue speaker); 0 = grey/white
+        View zoomView;                              // what grows while dragged (the glass capsule around it); null = the slider itself
         void setListener(Listener l) { listener = l; }
         void set(float f) { if (!dragging) { level = clamp(f); invalidate(); } }
         float level() { return level; }
@@ -218,7 +219,11 @@ final class MusicUi {
         private static float clamp(float f) { return Math.max(0f, Math.min(1f, f)); }
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
             int a = e.getActionMasked();
-            if (a == android.view.MotionEvent.ACTION_DOWN) { dragging = true; getParent().requestDisallowInterceptTouchEvent(true); }
+            if (a == android.view.MotionEvent.ACTION_DOWN) {
+                dragging = true;
+                getParent().requestDisallowInterceptTouchEvent(true);
+                Ui.zoom(zoomView != null ? zoomView : this, true, horizontal ? 1.10f : 1.14f);   // grows under the finger
+            }
             if (a == android.view.MotionEvent.ACTION_DOWN || a == android.view.MotionEvent.ACTION_MOVE) {
                 level = horizontal ? clamp((e.getX() - barLeft()) / Math.max(1f, barRight() - barLeft()))
                         : clamp(1f - e.getY() / getHeight());
@@ -228,6 +233,8 @@ final class MusicUi {
             }
             if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
                 dragging = false;
+                Ui.zoom(zoomView != null ? zoomView : this, false, 1f);
+                invalidate();
                 if (listener != null) listener.onRelease();
                 return true;
             }

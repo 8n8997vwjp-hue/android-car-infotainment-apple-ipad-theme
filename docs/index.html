@@ -10,6 +10,8 @@
   @font-face { font-family: "Inter"; src: url("fonts/inter_semibold.ttf"); font-weight: 600; }
   @font-face { font-family: "Inter"; src: url("fonts/inter_bold.ttf"); font-weight: 700; }
   @font-face { font-family: "InterDisplay"; src: url("fonts/interdisplay_thin.ttf"); font-weight: 200; }
+  @font-face { font-family: "InterDisplay"; src: url("fonts/interdisplay_medium.ttf"); font-weight: 500; }
+  @font-face { font-family: "InterDisplay"; src: url("fonts/interdisplay_semibold.ttf"); font-weight: 600; }
   :root { --ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: #0b0c10; color: #f2f2f5; font-family: var(--ui); }
@@ -26,23 +28,46 @@
   .screen canvas { position: absolute; inset: 0; width: 1280px; height: 720px; pointer-events: none; }
 
   .ui { position: absolute; inset: 0; }
-  .status { position: absolute; left: 28px; right: 28px; top: 18px; height: 110px; display: flex; align-items: flex-start; gap: 16px; }
-  .clock { font-family: "InterDisplay", var(--ui); font-weight: 200; font-size: 76px; line-height: 1; letter-spacing: -0.03em; text-shadow: 0 2px 14px rgba(0,0,0,.35); }
-  .clock small { font-family: var(--ui); font-size: 20px; font-weight: 400; margin-left: 4px; }
-  .date { font-size: 19px; opacity: .85; margin-top: 8px; }
-  .pills { display: flex; gap: 12px; margin-left: 18px; margin-top: 12px; flex: 1; }
-  .pill { height: 64px; border-radius: 20px; padding: 0 18px; display: flex; align-items: center; gap: 12px; min-width: 150px;
-          background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-  .pill b { font-size: 20px; font-weight: 600; display: block; }
-  .pill span { font-size: 14px; opacity: .75; }
-  .pill .ico { width: 34px; height: 34px; flex: none; }
-  .grid { position: absolute; left: 40px; top: 170px; width: 780px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 28px; }
+  .status { position: absolute; left: 24px; right: 24px; top: 10px; height: 140px; display: flex; align-items: center; }
+  /* the time: digital (Inter Display Medium, soft shadow) or an Apple analog clock; swipe up / down on it to switch */
+  .clockbox { width: 285px; height: 140px; flex: none; position: relative; touch-action: none; cursor: ns-resize; }
+  .face { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); }
+  .clock { font-family: "InterDisplay", var(--ui); font-weight: 500; font-size: 84px; line-height: 1; letter-spacing: -0.03em; text-shadow: 0 2px 10px rgba(0,0,0,.45); white-space: nowrap; }
+  .clock small { font-family: "InterDisplay", var(--ui); font-size: 25px; font-weight: 500; margin-left: 6px; letter-spacing: 0; }
+  .date { font-size: 18px; font-weight: 500; color: rgba(255,255,255,.92); margin: 2px 0 0 4px; text-shadow: 0 1px 6px rgba(0,0,0,.4); white-space: nowrap; }
+  .date .net { margin-left: 12px; font-size: 15px; font-weight: 400; opacity: .7; }
+  .ana { display: flex; align-items: center; gap: 14px; }
+  .ana canvas { position: static; width: 138px; height: 138px; flex: none; }
+  .aday { color: #ff453a; font-size: 19px; font-weight: 600; letter-spacing: .02em; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
+  .adate { font-family: "InterDisplay", var(--ui); font-weight: 600; font-size: 32px; text-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  .spd, .wxb { display: flex; align-items: center; gap: 14px; flex: none; }
+  .spd { margin-left: 4px; }
+  .badge { width: 50px; height: 50px; border-radius: 50%; background: #0a84ff; display: grid; place-items: center; box-shadow: 0 6px 14px rgba(0,0,0,.3); }
+  .badge svg { width: 30px; height: 30px; }
+  .spd b, .wxb b { display: block; font-size: 30px; font-weight: 500; line-height: 1.15; text-shadow: 0 1px 6px rgba(0,0,0,.4); white-space: nowrap; }
+  .spd span, .wxb span { font-size: 16px; color: rgba(255,255,255,.72); text-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  .vdiv { width: 1px; height: 54px; background: rgba(255,255,255,.22); margin: 0 26px; flex: none; }
+  .wxb .ico { width: 50px; height: 50px; }
+  .ctrls { flex: 1; display: flex; justify-content: flex-end; gap: 12px; margin-left: 20px; }
+  .tile, .bpill { height: 66px; border-radius: 22px; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.26);
+                  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+  .tile { width: 66px; display: grid; place-items: center; cursor: pointer; }
+  .tile svg { width: 30px; height: 30px; }
+  .bpill { width: 210px; display: flex; align-items: center; gap: 10px; padding: 0 16px; touch-action: none; cursor: ew-resize; }
+  .bpill .tr { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.3); overflow: hidden; transition: height .12s; }
+  .bpill.drag .tr { height: 9px; }
+  .bpill .tr div { height: 100%; background: #fff; }
+  /* every button grows a little under the finger and springs back when it lifts (as on the unit) */
+  .app i, .dock i, .ctl button, .tile, .c3 button, .out3, .np .close { transition: transform .32s cubic-bezier(.34,1.7,.5,1); }
+  .app:active i, .dock i:active, .ctl button:active, .tile:active, .c3 button:active, .out3:active, .np .close:active { transform: scale(1.18); transition: transform .13s cubic-bezier(0,0,.2,1); }
+  .bpill { transition: transform .32s cubic-bezier(.34,1.7,.5,1); }
+  .bpill.drag { transform: scale(1.1); transition: transform .13s cubic-bezier(0,0,.2,1); }
+  .grid { position: absolute; left: 40px; top: 182px; width: 780px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 28px; }
   .app { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 19px; font-weight: 500; text-shadow: 0 1px 6px rgba(0,0,0,.45); cursor: pointer; }
   .app i { width: 112px; height: 112px; border-radius: 28px; display: grid; place-items: center; box-shadow: 0 10px 24px rgba(0,0,0,.35);
-           transition: transform .12s; }
-  .app:active i { transform: scale(.92); }
+         }
   .app svg { width: 58px; height: 58px; }
-  .music { position: absolute; right: 28px; top: 160px; width: 390px; height: 390px; border-radius: 30px; padding: 22px; display: flex; flex-direction: column; align-items: center;
+  .music { position: absolute; right: 28px; top: 172px; width: 390px; height: 390px; border-radius: 30px; padding: 22px; display: flex; flex-direction: column; align-items: center;
            background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.24); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); cursor: pointer; }
   .music canvas { position: static; width: 168px; height: 168px; border-radius: 22px; box-shadow: 0 14px 30px rgba(0,0,0,.45); pointer-events: auto; }
   .music .t { margin-top: 14px; font-size: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -99,16 +124,23 @@
   .call button { width: 66px; height: 66px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; }
   .call .no { background: #ff3b30; } .call .yes { background: #34c759; }
   .call button svg { width: 34px; height: 34px; }
-  /* Control Center: pulled down from the top edge, the screen behind blurred and dimmed (as in ControlCenter.java) */
-  .cc { position: absolute; inset: 0; display: none; place-items: center; backdrop-filter: blur(34px) saturate(1.3) brightness(.65); -webkit-backdrop-filter: blur(34px) saturate(1.3) brightness(.65);
-        background: rgba(16,20,24,.25); opacity: 0; transition: opacity .2s; z-index: 5; }
-  .cc.on { opacity: 1; }
-  .ccg { display: grid; grid-template-columns: repeat(6, 112px); grid-template-rows: repeat(4, 112px); gap: 20px; transform: translateY(-50px) scale(.94);
-         transition: transform .34s cubic-bezier(.3,1.35,.5,1); }
-  .cc.on .ccg { transform: none; }
-  .g { background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 10px 22px rgba(0,0,0,.22);
-       border-radius: 56px; position: relative; overflow: hidden; cursor: pointer; transition: transform .12s, background .2s; }
-  .g:active { transform: scale(.94); }
+  /* Control Center (ControlCenter.java): the screen behind only lightly blurred, each panel frosted on its own,
+     a bright rim catching the light top-left and bottom-right; the screen behind is a separate layer so the panels can frost it */
+  .ccveil { position: absolute; inset: 0; display: none; opacity: 0; transition: opacity .2s; z-index: 5;
+            background: rgba(10,12,18,.14); backdrop-filter: blur(6px) saturate(1.15) brightness(.72); -webkit-backdrop-filter: blur(6px) saturate(1.15) brightness(.72); }
+  .ccveil.on { opacity: 1; }
+  .cc { position: absolute; inset: 0; display: none; place-items: center; z-index: 6; }
+  .ccg { display: grid; grid-template-columns: repeat(6, 112px); grid-template-rows: repeat(4, 112px); gap: 20px; transform: translateY(-50px) scale(.94); opacity: 0;
+         transition: transform .34s cubic-bezier(.3,1.35,.5,1), opacity .18s; }
+  .cc.on .ccg { transform: none; opacity: 1; transition: transform .34s cubic-bezier(.3,1.35,.5,1), opacity 0s; }
+  .g { background: rgba(255,255,255,.13); backdrop-filter: blur(22px) saturate(1.5) brightness(1.08); -webkit-backdrop-filter: blur(22px) saturate(1.5) brightness(1.08);
+       box-shadow: 0 10px 24px rgba(0,0,0,.24); border-radius: 56px; position: relative; overflow: hidden; cursor: pointer;
+       transition: transform .32s cubic-bezier(.34,1.7,.5,1), background .2s; }
+  .g::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(rgba(255,255,255,.13), rgba(255,255,255,0) 50%); }
+  .g::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.4px; pointer-events: none;
+              background: linear-gradient(135deg, rgba(255,255,255,.78), rgba(255,255,255,.16) 30%, rgba(255,255,255,.08) 50%, rgba(255,255,255,.16) 70%, rgba(255,255,255,.58));
+              -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  .g:not(.cap):not(.np2):active { transform: scale(1.18); transition: transform .13s cubic-bezier(0,0,.2,1); }
   .g.white { background: rgba(255,255,255,.97); }
   .pill2 { display: flex; align-items: center; padding: 0 22px 0 28px; gap: 18px; }
   .pill2 svg { width: 40px; height: 40px; flex: none; }
@@ -117,14 +149,36 @@
   .pill2.white b { color: #1c1c1e; } .pill2.white span { color: rgba(28,28,30,.6); }
   .circ { display: grid; place-items: center; }
   .circ svg { width: 43px; height: 43px; }
-  .np2 { border-radius: 44px; padding: 24px 24px 16px; display: flex; flex-direction: column; }
-  .np2 .top { display: flex; align-items: center; gap: 14px; }
-  .np2 canvas { position: static; width: 72px; height: 72px; border-radius: 14px; box-shadow: 0 6px 14px rgba(0,0,0,.35); transition: transform .42s cubic-bezier(.3,1.6,.5,1); pointer-events: auto; }
-  .np2 b { display: block; font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
-  .np2 span { font-size: 15px; color: rgba(255,255,255,.7); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
-  .np2 .c3 { margin-top: auto; display: flex; justify-content: space-around; align-items: center; height: 64px; }
-  .np2 .c3 button { background: none; border: 0; cursor: pointer; padding: 6px; }
+  /* Now Playing, like iPadOS 26: cover, title, artist and a waveform; progress with times; big controls; volume; where the sound goes */
+  .np2 { border-radius: 40px; padding: 16px 16px 12px; display: flex; flex-direction: column; overflow: visible; }
+  .np2 .top { display: flex; align-items: center; gap: 12px; }
+  .np2 canvas { position: static; width: 52px; height: 52px; border-radius: 10px; flex: none; box-shadow: 0 4px 10px rgba(0,0,0,.35); transition: transform .42s cubic-bezier(.3,1.6,.5,1); pointer-events: auto; }
+  .np2 .tt { flex: 1; min-width: 0; }
+  .np2 .tt b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np2 .tt span { display: block; font-size: 13px; margin-top: 3px; color: rgba(255,255,255,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wave { width: 16px; height: 13px; display: flex; gap: 2px; align-items: flex-end; flex: none; opacity: .85; }
+  .wave s { flex: 1; background: #fff; border-radius: 2px; height: 35%; animation: wv .7s ease-in-out infinite alternate; }
+  .wave s:nth-child(2) { animation-delay: -.25s; } .wave s:nth-child(3) { animation-delay: -.5s; }
+  .wave.off s { animation: none; height: 30%; }
+  @keyframes wv { from { height: 30%; } to { height: 100%; } }
+  .np2 .sp { flex: 1; }
+  .line3, .vol3 { touch-action: none; transition: transform .32s cubic-bezier(.34,1.7,.5,1); }
+  .line3 { height: 14px; display: flex; align-items: center; }
+  .line3 .trk, .vol3 .trk { width: 100%; height: 7px; border-radius: 4px; background: rgba(255,255,255,.25); overflow: hidden; transition: height .12s; }
+  .line3 .trk div, .vol3 .trk div { height: 100%; background: rgba(255,255,255,.95); border-radius: inherit; }
+  .line3.drag { transform: scale(1.08); transition: transform .13s cubic-bezier(0,0,.2,1); } .line3.drag .trk { height: 10px; }
+  .times3 { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: rgba(255,255,255,.75); margin-top: 2px; }
+  .c3 { display: flex; justify-content: space-around; align-items: center; height: 42px; margin-top: 2px; padding: 0 14px; }
+  .c3 button { background: none; border: 0; cursor: pointer; padding: 4px; display: grid; place-items: center; }
+  .vol3 { height: 22px; display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+  .vol3 svg { flex: none; opacity: .6; }
+  .vol3 .trk { height: 4px; }
+  .vol3.drag { transform: scale(1.1); transition: transform .13s cubic-bezier(0,0,.2,1); } .vol3.drag .trk { height: 7px; }
+  .out3 { align-self: center; margin-top: 6px; height: 26px; border-radius: 13px; padding: 0 14px 0 10px; display: flex; align-items: center; gap: 6px;
+          background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.15); font-size: 12px; font-weight: 600; }
+  .out3 svg { width: 16px; height: 16px; }
   .cap { border-radius: 56px; touch-action: none; }
+  .cap.drag { transform: scale(1.14); transition: transform .13s cubic-bezier(0,0,.2,1); }
   .cap .lvl { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.95); }
   .cap svg { position: absolute; left: 50%; bottom: 28px; width: 52px; height: 52px; margin-left: -26px; }
   .flash { position: absolute; inset: 0; background: #e8eeff; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
@@ -148,7 +202,7 @@
 <header>
   <h1>Apple iPad Theme</h1>
   <p>Premium infotainment for any Android car head unit, free. This is a live copy of it running in your browser:
-     change the weather, play music, open the lyrics, swipe down for Control Center, turn the volume or take a call.</p>
+     change the weather, play music, open the lyrics, swipe down for Control Center, switch to the analog clock, turn the volume or take a call.</p>
 </header>
 
 <div class="bezel"><div class="fit" id="fit">
@@ -156,11 +210,17 @@
     <canvas id="sky" width="1280" height="720"></canvas>
     <div class="ui" id="home">
       <div class="status">
-        <div><div class="clock" id="clock">12:41<small>PM</small></div><div class="date" id="date">Sun, Dec 13</div></div>
-        <div class="pills">
-          <div class="pill"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M5 17a8 8 0 1 1 14 0"/><path d="M12 13l4-4"/></svg><div><b id="speed">48 km/h</b><span>Speed</span></div></div>
-          <div class="pill" style="min-width:190px"><svg class="ico" id="wxIcon" viewBox="0 0 24 24"></svg><div><b id="temp">24°C</b><span id="wxName">Clear</span></div></div>
-          <div class="pill"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="#fff"/></svg><div><b>Wi-Fi</b><span>Phone</span></div></div>
+        <div class="clockbox" id="clockBox" title="Swipe up or down to switch between digital and analog">
+          <div class="face" id="digi"><div class="clock" id="clock">12:41<small>PM</small></div><div class="date"><span id="date">Sun, Dec 13</span><span class="net" id="net">↓ 14 KB/s</span></div></div>
+          <div class="face ana" id="ana"><canvas id="anaCv" width="276" height="276"></canvas><div><div class="aday" id="aday">SUNDAY</div><div class="adate" id="adate">Dec 13</div></div></div>
+        </div>
+        <div class="spd"><i class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13.5l4-4.5"/></svg></i><div><b id="speed">48 km/h</b><span>Speed</span></div></div>
+        <div class="vdiv"></div>
+        <div class="wxb"><svg class="ico" id="wxIcon" viewBox="0 0 24 24"></svg><div id="wxText"><b id="temp">24°C</b><span id="place">Shimla</span></div></div>
+        <div class="ctrls">
+          <div class="tile" title="Wi-Fi"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1.3" fill="#fff"/></svg></div>
+          <div class="tile" title="Bluetooth"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div>
+          <div class="bpill" id="bpill" title="Brightness"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4" fill="#fff" opacity=".75"/></svg><div class="tr"><div id="bfill"></div></div><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="4.2" fill="#fff"/><g stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg></div>
         </div>
       </div>
       <div class="grid" id="grid"></div>
@@ -194,6 +254,7 @@
       <div class="lyr"><div class="lines" id="lines"></div></div>
     </div>
     <canvas id="front" width="1280" height="720"></canvas>
+    <div class="ccveil" id="ccVeil"></div>
     <div class="cc" id="cc"><div class="ccg" id="ccg"></div></div>
     <div class="flash" id="flash"></div>
     <div class="hud" id="hud"><svg id="spk" viewBox="0 0 84 84"></svg><div class="track"><div id="volFill"></div></div></div>
@@ -229,8 +290,9 @@
       <button class="chip" id="volUp">🔊 Volume +</button>
       <button class="chip" id="callBtn">📞 Incoming call</button>
       <button class="chip" id="ccBtn">▤ Control Center</button>
+      <button class="chip" id="clockBtn">🕰 Analog / Digital</button>
     </div>
-    <div class="row" style="font-size:13px">Swipe down from the top of the screen for Control Center. Keyboard: ← → weather, ↑ ↓ volume, space play/pause, L lyrics, C Control Center.</div>
+    <div class="row" style="font-size:13px">Swipe down from the top of the screen for Control Center. Swipe up or down on the time for the analog clock. Keyboard: ← → weather, ↑ ↓ volume, space play/pause, L lyrics, C Control Center.</div>
   </div>
 </div>
 
@@ -256,9 +318,77 @@ function clock() {
   const pm = h >= 12; h = h % 12 || 12;
   document.getElementById("clock").innerHTML = `${h}:${String(m).padStart(2, "0")}<small>${pm ? "PM" : "AM"}</small>`;
   document.getElementById("date").textContent = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  document.getElementById("aday").textContent = d.toLocaleDateString("en-US", { weekday: "long" }).toUpperCase();
+  document.getElementById("adate").textContent = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 clock(); setInterval(clock, 10000);
-setInterval(() => { document.getElementById("speed").textContent = Math.round(42 + 10 * Math.sin(Date.now() / 4000)) + " km/h"; }, 1000);
+setInterval(() => {
+  document.getElementById("speed").textContent = Math.round(42 + 10 * Math.sin(Date.now() / 4000)) + " km/h";
+  document.getElementById("net").textContent = "↓ " + Math.round(8 + 30 * Math.abs(Math.sin(Date.now() / 7000))) + " KB/s";
+}, 1000);
+
+// the analog clock: white face (dark at night), numbers and ticks, black hands, an orange second hand sweeping with the milliseconds
+const anaCv = document.getElementById("anaCv"), anaG = anaCv.getContext("2d");
+function drawAnalog() {
+  if (anaShown !== true) return;
+  const g = anaG, S = 276, cx = S / 2, cy = S / 2, r = S / 2 * 0.9, dark = night, ink = dark ? "#fff" : "#1c1c1e";
+  g.clearRect(0, 0, S, S);
+  g.save(); g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 18; g.shadowOffsetY = 5;
+  g.fillStyle = dark ? "#1c1c1e" : "#fff"; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.restore();
+  g.lineCap = "round";
+  for (let i = 0; i < 60; i++) {
+    const hr = i % 5 === 0, a = i * Math.PI / 30, dx = Math.sin(a), dy = -Math.cos(a), r0 = hr ? r * 0.84 : r * 0.88, r1 = r * 0.93;
+    g.strokeStyle = hr ? ink : (dark ? "rgba(255,255,255,.5)" : "rgba(28,28,30,.5)"); g.lineWidth = hr ? r * 0.024 : r * 0.012;
+    g.beginPath(); g.moveTo(cx + dx * r0, cy + dy * r0); g.lineTo(cx + dx * r1, cy + dy * r1); g.stroke();
+  }
+  g.fillStyle = ink; g.font = `500 ${r * 0.22}px InterDisplay, Inter, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+  for (let n = 1; n <= 12; n++) { const a = n * Math.PI / 6; g.fillText(n, cx + Math.sin(a) * r * 0.66, cy - Math.cos(a) * r * 0.66 + r * 0.01); }
+  const d = new Date(), secs = d.getSeconds() + d.getMilliseconds() / 1000, mins = d.getMinutes() + secs / 60, hrs = d.getHours() % 12 + mins / 60;
+  const blade = (deg, len, thin) => { const a = deg * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), st = r * 0.11;
+    g.strokeStyle = ink; g.lineWidth = thin; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + dx * st, cy + dy * st); g.stroke();
+    g.lineWidth = thin * 2.4; g.beginPath(); g.moveTo(cx + dx * st, cy + dy * st); g.lineTo(cx + dx * len, cy + dy * len); g.stroke(); };
+  blade(hrs * 30, r * 0.5, r * 0.055); blade(mins * 6, r * 0.8, r * 0.045);
+  g.fillStyle = ink; g.beginPath(); g.arc(cx, cy, r * 0.07, 0, 7); g.fill();
+  const a = secs * 6 * Math.PI / 180, sx = Math.sin(a), sy = -Math.cos(a);
+  g.strokeStyle = "#ff9500"; g.lineWidth = Math.max(1.5, r * 0.022);
+  g.beginPath(); g.moveTo(cx - sx * r * 0.18, cy - sy * r * 0.18); g.lineTo(cx + sx * r * 0.88, cy + sy * r * 0.88); g.stroke();
+  g.fillStyle = "#ff9500"; g.beginPath(); g.arc(cx, cy, r * 0.055, 0, 7); g.fill();
+  g.fillStyle = dark ? "#1c1c1e" : "#fff"; g.beginPath(); g.arc(cx, cy, r * 0.022, 0, 7); g.fill();
+}
+
+// swipe up / down on the time: the old face slides away in the swipe's direction, the other follows it in (remembered)
+const digi = document.getElementById("digi"), ana = document.getElementById("ana"), clockBox = document.getElementById("clockBox");
+let anaShown = false;
+try { anaShown = localStorage.getItem("analog_clock") === "1"; } catch (e) {}
+function showClock(an, dir) {
+  const inn = an ? ana : digi, out = an ? digi : ana; anaShown = an;
+  try { localStorage.setItem("analog_clock", an ? "1" : "0"); } catch (e) {}
+  if (!dir) { out.style.visibility = "hidden"; out.style.opacity = 0; inn.style.visibility = "visible"; inn.style.opacity = 1; return; }
+  out.style.transition = "transform .18s, opacity .18s"; out.style.transform = `translateY(calc(-50% + ${36 * dir}px))`; out.style.opacity = 0;
+  setTimeout(() => { if (anaShown === (out === digi)) { out.style.visibility = "hidden"; out.style.transition = "none"; out.style.transform = "translateY(-50%)"; } }, 190);
+  inn.style.transition = "none"; inn.style.visibility = "visible"; inn.style.opacity = 0; inn.style.transform = `translateY(calc(-50% - ${36 * dir}px))`;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    inn.style.transition = "transform .32s cubic-bezier(.3,1.4,.5,1) .06s, opacity .25s .06s"; inn.style.transform = "translateY(-50%)"; inn.style.opacity = 1; }));
+}
+showClock(anaShown, 0);
+let cy0 = null, cx0 = 0;
+clockBox.addEventListener("pointerdown", e => { e.stopPropagation(); cy0 = e.clientY; cx0 = e.clientX; clockBox.setPointerCapture(e.pointerId); });
+clockBox.addEventListener("pointermove", e => {
+  if (cy0 == null) return; const k = screenEl.getBoundingClientRect().height / 720, dy = e.clientY - cy0, dx = e.clientX - cx0;
+  if (Math.abs(dy) > 30 * k && Math.abs(dy) > Math.abs(dx)) { cy0 = null; showClock(!anaShown, dy > 0 ? 1 : -1); }
+});
+clockBox.addEventListener("pointerup", () => cy0 = null);
+document.getElementById("clockBtn").onclick = () => showClock(!anaShown, 1);
+
+// the brightness pill at the top right: drag it
+let bright = 0.85;
+const bpill = document.getElementById("bpill");
+function setBright(f) { bright = f; screenEl.style.filter = `brightness(${0.35 + 0.65 * f})`; document.getElementById("bfill").style.width = (f * 100) + "%"; }
+bpill.addEventListener("pointerdown", e => {
+  e.stopPropagation(); bpill.setPointerCapture(e.pointerId); bpill.classList.add("drag");
+  const tr = bpill.querySelector(".tr"), set = ev => { const r = tr.getBoundingClientRect(); setBright(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width))); };
+  set(e); bpill.onpointermove = set; bpill.onpointerup = bpill.onpointercancel = () => { bpill.onpointermove = null; bpill.classList.remove("drag"); };
+});
 
 // ---------------------------------------------------------------- apps (generic icons, drawn here)
 const I = {
@@ -308,7 +438,6 @@ document.getElementById("nightBtn").onclick = () => setNight(true);
 function setWx(i) {
   wx = WX[i];
   chipBox.querySelectorAll(".chip").forEach((c, k) => c.classList.toggle("on", k === i));
-  document.getElementById("wxName").textContent = wx;
   document.getElementById("temp").textContent = TEMP[wx] + "°C";
   document.getElementById("wxIcon").innerHTML = WXICON[wx]();
   resetParticles();
@@ -407,20 +536,26 @@ function strike(now) {
 // the moon as it is tonight: phase from the date (lit from the right while it grows, as seen from the north)
 const MOON_P = 29.530588853;
 function moonNow() { const d = (Date.now() - 947182440000) / 86400000; const age = ((d % MOON_P) + MOON_P) % MOON_P; return { lit: (1 - Math.cos(2 * Math.PI * age / MOON_P)) / 2, waxing: age < MOON_P / 2, age }; }
-function drawMoon(g, cx, cy, r) {
+// only the lit shape shows: the dark side stays as dark as the sky, and the soft halo follows the lit shape itself
+function drawMoon(g, cx, cy, r, alpha) {
   const m = moonNow();
-  g.save();
-  g.fillStyle = "rgba(221,228,245,.12)"; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();          // earthshine
-  if (m.lit > 0.02) {
-    g.translate(cx, cy); if (!m.waxing) g.scale(-1, 1);
-    const a = r * Math.abs(1 - 2 * m.lit);
-    g.beginPath(); g.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false);
-    g.ellipse(0, 0, a, r, 0, Math.PI / 2, -Math.PI / 2, m.lit < 0.5);
-    g.closePath(); g.shadowColor = `rgba(230,238,255,${0.3 + 0.6 * m.lit})`; g.shadowBlur = 30 * m.lit + 8;
-    const rg = g.createRadialGradient(-r * 0.3, -r * 0.35, 1, 0, 0, r * 1.4); rg.addColorStop(0, "#fbf8ee"); rg.addColorStop(1, "#d6d2c6");
-    g.fillStyle = rg; g.fill();
-  }
+  if (m.lit <= 0.02) return;                       // new moon: nothing to see
+  g.save(); g.globalAlpha = alpha;
+  g.translate(cx, cy); if (!m.waxing) g.scale(-1, 1);
+  const a = r * Math.abs(1 - 2 * m.lit);
+  g.beginPath(); g.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false);
+  g.ellipse(0, 0, a, r, 0, Math.PI / 2, -Math.PI / 2, m.lit < 0.5);
+  g.closePath(); g.shadowColor = `rgba(242,244,255,${(60 + 50 * m.lit) / 255})`; g.shadowBlur = r * 0.9;
+  const rg = g.createRadialGradient(-r * 0.3, -r * 0.35, 1, 0, 0, r * 1.4); rg.addColorStop(0, "#fffffc"); rg.addColorStop(1, "#edeae0");
+  g.fillStyle = rg; g.fill();
   g.restore();
+}
+// where the moon sits: just under the temperature and the place name (it used to hide behind the buttons top-right)
+const wxText = document.getElementById("wxText");
+function moonAt() {
+  let x = 0, y = 0, n = wxText;
+  while (n && n !== screenEl) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+  return [x + wxText.offsetWidth / 2, y + wxText.offsetHeight + 34 + 4];
 }
 document.title = document.title;
 
@@ -437,8 +572,7 @@ function frame(now) {
   if (wx === "Clear") {
     if (night) {
       for (let i = 0; i < 90; i++) { const x = (i * 137.5) % W, y = (i * 59.3) % 420, tw = 0.5 + 0.5 * Math.sin(now / 600 + i); sky.fillStyle = `rgba(255,255,255,${0.25 + 0.6 * tw})`; sky.fillRect(x, y, 2, 2); }
-      const mg = sky.createRadialGradient(1080, 110, 30, 1080, 110, 220); mg.addColorStop(0, "rgba(220,230,255,.45)"); mg.addColorStop(1, "rgba(220,230,255,0)"); sky.fillStyle = mg; sky.fillRect(0, 0, W, H);
-      drawMoon(sky, 1080, 110, 34);
+      const [mx, my] = moonAt(); drawMoon(sky, mx, my, 34, 1);
     } else {
       const sg = sky.createRadialGradient(1100, 60, 20, 1100, 60, 520); sg.addColorStop(0, "rgba(255,236,170,.85)"); sg.addColorStop(0.25, "rgba(255,190,90,.35)"); sg.addColorStop(1, "rgba(255,190,90,0)");
       sky.fillStyle = sg; sky.fillRect(0, 0, W, H);
@@ -447,6 +581,7 @@ function frame(now) {
       sky.restore();
     }
   }
+  if (wx === "Clouds" && night) { const [mx, my] = moonAt(); drawMoon(sky, mx, my, 34, 0.85); }
   if (wx !== "Clear") clouds.forEach(c => {
     c.x += c.v * dt * (wx === "Storm" ? 2.5 : 1); if (c.x > W + 100) c.x = -560;
     const dark = wx === "Storm" || wx === "Rain";
@@ -496,6 +631,7 @@ function frame(now) {
   }
   // fog in front: wisps drifting over the top of the icons
   if (wx === "Fog") { fogBank(front, now, -40, 300, 26, 0.45 + 0.3 * level, 900); fogBank(front, now, 120, 420, 40, 0.25 * level, 300); }
+  drawAnalog();
   requestAnimationFrame(frame);
 }
 
@@ -538,14 +674,15 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return; e.stopPropagation();
   const a = b.dataset.act; if (a === "play") setPlay(!playing); else if (a === "next") loadSong(si + 1); else if (a === "prev") pos > 3 ? pos = 0 : loadSong(si - 1);
 }, true);
-let lastLine = -1;
+let lastLine = -1, line3Drag = false;
 function musicTick() {
   const s = SONGS[si];
   if (playing) { pos += 0.25; if (pos >= Math.min(s.dur, s.lyr[s.lyr.length - 1][0] + 8)) loadSong(si + 1); }
   const f = pos / s.dur;
   ["prog", "prog2"].forEach(id => document.getElementById(id).style.width = (f * 100) + "%");
-  ["pos", "pos2"].forEach(id => document.getElementById(id).textContent = fmt(pos));
-  ["rem", "rem2"].forEach(id => document.getElementById(id).textContent = "-" + fmt(s.dur - pos));
+  if (!line3Drag) document.getElementById("prog3").style.width = (f * 100) + "%";
+  ["pos", "pos2", "pos3"].forEach(id => document.getElementById(id).textContent = fmt(pos));
+  ["rem", "rem2", "rem3"].forEach(id => document.getElementById(id).textContent = "-" + fmt(s.dur - pos));
   let k = 0; s.lyr.forEach(([t], i) => { if (pos >= t) k = i; });
   if (k !== lastLine) {
     lastLine = k;
@@ -607,13 +744,14 @@ const G = {
   gear: I.gear.replace('fill="#fff"', 'fill="C"'),
   sun: '<circle cx="12" cy="12" r="4.2" fill="C"/><g stroke="C" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g>',
   speaker: '<path fill="C" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="C" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  phone: I.phone.replace('fill="#fff"', 'fill="C"'),
 };
 const gsvg = (k, col) => `<svg viewBox="0 0 24 24">${G[k].replace(/="C"/g, `="${col}"`)}</svg>`;
 const CC = [   // id, kind, glyph, tint, row, col, cols, rows, name, status, on
   ["wifi", "pill", "wifi", "#0a84ff", 0, 0, 2, 1, "Wi-Fi", "Phone", true],
   ["bt", "pill", "bt", "#0a84ff", 1, 0, 2, 1, "Bluetooth", "iPhone", true],
   ["gps", "pill", "nav", "#30d158", 2, 0, 2, 1, "Location", "Always On", true],
-  ["cp", "pill", "play", "#ff9f0a", 3, 0, 2, 1, "CarPlay", "Tap to open", false],
+  ["phone", "pill", "phone", "#30d158", 3, 0, 2, 1, "Phone", "Calls & Contacts", false],
   ["np", "np", "", "", 0, 2, 2, 2],
   ["bright", "cap", "sun", "#ffc21a", 0, 4, 1, 2],
   ["vol", "cap", "speaker", "#0a84ff", 0, 5, 1, 2],
@@ -625,12 +763,18 @@ const CC = [   // id, kind, glyph, tint, row, col, cols, rows, name, status, on
   ["settings", "circ", "gear", "#8e8e93", 3, 3, 1, 1, "Settings"],
   ["navp", "pill", "nav", "#0a84ff", 3, 4, 2, 1, "Navigation", "Maps", false],
 ];
-const ccState = {}; let bright = 0.85;
+const ccState = {};
 const ccEl = document.getElementById("cc"), ccg = document.getElementById("ccg");
 ccg.innerHTML = CC.map(([id, kind, gl, tint, r, c, cs, rs, name]) => {
   const pos = `grid-row:${r + 1}/span ${rs};grid-column:${c + 1}/span ${cs}`;
-  if (kind === "np") return `<div class="g np2" id="cc-np" style="${pos}"><div class="top"><canvas id="art3" width="144" height="144"></canvas><div><b id="t3"></b><span id="a3"></span></div></div>
-    <div class="c3"><button data-act="prev">${gsvg("play", "#fff").replace("<svg", '<svg style="width:30px;height:30px;transform:scaleX(-1)"')}</button><button data-act="play" id="pp3"></button><button data-act="next">${gsvg("play", "#fff").replace("<svg", '<svg style="width:30px;height:30px"')}</button></div></div>`;
+  if (kind === "np") return `<div class="g np2" id="cc-np" style="${pos}">
+    <div class="top"><canvas id="art3" width="104" height="104"></canvas><div class="tt"><b id="t3"></b><span id="a3"></span></div><i class="wave" id="wave3"><s></s><s></s><s></s></i></div>
+    <div class="sp"></div>
+    <div class="line3" id="line3"><div class="trk"><div id="prog3"></div></div></div>
+    <div class="times3"><span id="pos3">0:00</span><span id="rem3">-0:00</span></div>
+    <div class="c3"><button data-act="prev"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M11 6v12L2 12zM21 6v12l-9-6z"/></svg></button><button data-act="play" id="pp3"></button><button data-act="next"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M13 6v12l9-6zM3 6v12l9-6z"/></svg></button></div>
+    <div class="vol3" id="vol3">${gsvg("speaker", "#fff").replace("<svg", '<svg width="12" height="12"')}<div class="trk"><div id="volLine3"></div></div>${gsvg("speaker", "#fff").replace("<svg", '<svg width="17" height="17"')}</div>
+    <div class="out3" id="out3">${gsvg("bt", "#fff")}<span>Bluetooth</span></div></div>`;
   if (kind === "cap") return `<div class="g cap" id="cc-${id}" style="${pos}"><div class="lvl"></div>${gsvg(gl, tint)}</div>`;
   if (kind === "pill") return `<div class="g pill2" id="cc-${id}" style="${pos}" title="${name}"><span class="ic"></span><div><b>${name}</b><span class="st"></span></div></div>`;
   return `<div class="g circ" id="cc-${id}" style="${pos}" title="${name}"></div>`;
@@ -648,31 +792,54 @@ function ccRender() {
   const s = SONGS[si]; document.getElementById("t3").textContent = s.t; document.getElementById("a3").textContent = s.a;
   drawArt(document.getElementById("art3"), s);
   document.getElementById("art3").style.transform = playing ? "none" : "scale(.86)";
-  document.getElementById("pp3").innerHTML = playing ? '<svg width="36" height="36" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="#fff"/><rect x="14" y="5" width="4" height="14" rx="1" fill="#fff"/></svg>'
-    : `<svg width="36" height="36" viewBox="0 0 24 24">${G.play.replace(/="C"/g, '="#fff"')}</svg>`;
+  document.getElementById("wave3").classList.toggle("off", !playing);
+  document.getElementById("volLine3").style.width = (vol / 40 * 100) + "%";
+  document.getElementById("pp3").innerHTML = playing ? '<svg width="32" height="32" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="#fff"/><rect x="14" y="5" width="4" height="14" rx="1" fill="#fff"/></svg>'
+    : `<svg width="32" height="32" viewBox="0 0 24 24">${G.play.replace(/="C"/g, '="#fff"')}</svg>`;
 }
 CC.forEach(([id, kind, , , , , , , , , on]) => { if (on) ccState[id] = true; });
-function openCC(on) { if (on) { ccRender(); ccEl.style.display = "grid"; requestAnimationFrame(() => ccEl.classList.add("on")); }
-  else { ccEl.classList.remove("on"); setTimeout(() => { if (!ccEl.classList.contains("on")) ccEl.style.display = "none"; }, 220); } }
+const ccVeil = document.getElementById("ccVeil");
+function openCC(on) {
+  if (on) { ccRender(); ccVeil.style.display = "block"; ccEl.style.display = "grid"; requestAnimationFrame(() => { ccVeil.classList.add("on"); ccEl.classList.add("on"); }); }
+  else { ccEl.classList.remove("on"); ccVeil.classList.remove("on");
+    setTimeout(() => { if (!ccEl.classList.contains("on")) { ccEl.style.display = "none"; ccVeil.style.display = "none"; } }, 220); }
+}
 ccEl.addEventListener("click", e => {
   if (e.target === ccEl) return openCC(false);                       // tap the blurred part: close
   const el = e.target.closest(".g"); if (!el || e.target.closest("[data-act]")) { setTimeout(ccRender, 0); return; }
+  if (e.target.closest(".line3, .vol3")) return;                     // dragged, not tapped
+  if (e.target.closest(".out3")) { openCC(false); return; }          // the unit opens its Bluetooth sheet here
   const id = el.id.slice(3);
   if (id === "np" || id === "lyrics") { openCC(false); openNP(true); return; }
-  if (id === "navp" || id === "settings" || id === "cp" || id === "standby") { openCC(false); return; }
+  if (id === "navp" || id === "settings" || id === "phone" || id === "standby") { openCC(false); return; }
   if (id === "dark") { setNight(!night); } else if (["wifi", "bt", "gps", "autonight", "eqb"].includes(id)) ccState[id] = !ccState[id];
   ccRender();
 });
+// sliders grow while you drag them (the capsules 14%, the volume line 10%, the song line 8%) and spring back after
 function capDrag(id, apply) {
   const el = document.getElementById("cc-" + id);
   el.addEventListener("pointerdown", e => {
-    e.stopPropagation(); el.setPointerCapture(e.pointerId);
-    const set = ev => { const r = el.getBoundingClientRect(); apply(Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height))); ccRender(); };
-    set(e); el.onpointermove = set; el.onpointerup = () => el.onpointermove = null;
+    e.stopPropagation(); el.setPointerCapture(e.pointerId); el.classList.add("drag");
+    const set = ev => { const r = el.getBoundingClientRect(), mid = r.top + r.height / 2, h = el.offsetHeight * screenEl.getBoundingClientRect().height / 720;   // its normal size
+      apply(Math.max(0, Math.min(1, 0.5 - (ev.clientY - mid) / h))); ccRender(); };
+    set(e); el.onpointermove = set; el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; el.classList.remove("drag"); };
   });
 }
-capDrag("bright", f => { bright = f; screenEl.style.filter = `brightness(${0.35 + 0.65 * f})`; });
-capDrag("vol", f => { vol = Math.round(f * 40); document.getElementById("volFill").style.width = (vol / 40 * 100) + "%"; speaker(vol / 40); });
+function lineDrag(el, apply, done) {
+  el.addEventListener("pointerdown", e => {
+    e.stopPropagation(); el.setPointerCapture(e.pointerId); el.classList.add("drag");
+    const trk = el.querySelector(".trk"), set = ev => { const r = trk.getBoundingClientRect(); apply(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width))); };
+    set(e); el.onpointermove = set;
+    el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; el.classList.remove("drag"); if (done) done(); };
+  });
+}
+const setVol = f => { vol = Math.round(f * 40); document.getElementById("volFill").style.width = (vol / 40 * 100) + "%"; speaker(vol / 40); };
+capDrag("bright", f => setBright(f));
+capDrag("vol", setVol);
+lineDrag(document.getElementById("vol3"), f => { setVol(f); ccRender(); });
+let seekTo = 0;
+lineDrag(document.getElementById("line3"), f => { line3Drag = true; seekTo = f; document.getElementById("prog3").style.width = (f * 100) + "%"; },
+  () => { line3Drag = false; pos = seekTo * SONGS[si].dur; lastLine = -1; });
 document.getElementById("ccBtn").onclick = () => openCC(!ccEl.classList.contains("on"));
 // swipe down from the top edge opens it, swipe up closes (as on the unit)
 let swipeY = null;
@@ -690,7 +857,7 @@ addEventListener("keydown", e => {
 });
 
 // start
-loadSong(0); setPlay(true); setNight(false); setWx(WX.indexOf("Rain")); speaker(vol / 40);
+loadSong(0); setPlay(true); setNight(false); setWx(WX.indexOf("Rain")); speaker(vol / 40); setBright(bright);
 requestAnimationFrame(frame);
 </script>
 </body>

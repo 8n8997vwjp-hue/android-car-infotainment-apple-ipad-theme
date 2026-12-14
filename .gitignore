@@ -27,3 +27,7 @@ glasshome/assets/traffic-key.txt
 glasswalls/assets/picks/
 
 .DS_Store
+
+# editor / file-system leftovers
+.fuse_hidden*
+*.bak*

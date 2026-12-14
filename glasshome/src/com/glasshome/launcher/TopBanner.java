@@ -47,11 +47,14 @@ final class TopBanner {
     private static final int R = 20;
     private int sheetH = H_CALL - 6;
 
+    /** A size in banner pixels (1280 x 720 screen) on this screen. */
+    private static int px(int v) { return Math.round(v * Fit.scale); }
+
     private final Context ctx;
     private final WindowManager wm;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Actions actions;
-    private final FrameLayout root;
+    private final FrameLayout root, body;
     private final Sheet sheet;
     private final LinearLayout callRow, volRow;
     private final TextView avatar, name, sub;
@@ -69,9 +72,16 @@ final class TopBanner {
         actions = a;
         wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
         root = new FrameLayout(c);
+        // The banner is drawn at its 1280 x 720 size and scaled to the screen (see Fit).
+        body = new FrameLayout(c);
+        body.setPivotX(0);
+        body.setPivotY(0);
+        body.setScaleX(Fit.scale);
+        body.setScaleY(Fit.scale);
+        root.addView(body, new FrameLayout.LayoutParams(Math.max(W, W_VOL), H_VOL));
         sheet = new Sheet(c);
         sheet.height(H_CALL - 6);
-        root.addView(sheet, new FrameLayout.LayoutParams(W, H_CALL));
+        body.addView(sheet, new FrameLayout.LayoutParams(W, H_CALL));
 
         // ---- call
         callRow = new LinearLayout(c);
@@ -116,11 +126,11 @@ final class TopBanner {
         Ui.pressable(decline);
         Ui.pressable(accept);
         callRow.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { actions.openPhone(); } });
-        root.addView(callRow, new FrameLayout.LayoutParams(W, H_CALL - 6));
+        body.addView(callRow, new FrameLayout.LayoutParams(W, H_CALL - 6));
 
         // ---- volume: glass card (the card is drawn by Glass, the row sits in its visible part)
         glass = new Glass(c);
-        root.addView(glass, new FrameLayout.LayoutParams(W_VOL, H_VOL));
+        body.addView(glass, new FrameLayout.LayoutParams(W_VOL, H_VOL));
         volRow = new LinearLayout(c);
         volRow.setOrientation(LinearLayout.HORIZONTAL);
         volRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -150,7 +160,7 @@ final class TopBanner {
         LinearLayout.LayoutParams vb = new LinearLayout.LayoutParams(0, 90, 1f);
         vb.leftMargin = 30;
         volRow.addView(volBar, vb);
-        root.addView(volRow, new FrameLayout.LayoutParams(W_VOL, H_VOL - 6));
+        body.addView(volRow, new FrameLayout.LayoutParams(W_VOL, H_VOL - 6));
     }
 
     // ---------------------------------------------------------------- call
@@ -229,7 +239,7 @@ final class TopBanner {
         volRow.setVisibility(vol ? View.VISIBLE : View.GONE);
         glass.setVisibility(vol ? View.VISIBLE : View.GONE);
         if (want) {
-            int h = callUp ? H_CALL : H_VOL, w = callUp ? W : W_VOL, y = callUp ? 0 : -VOL_LIFT;
+            int h = px(callUp ? H_CALL : H_VOL), w = px(callUp ? W : W_VOL), y = callUp ? 0 : -px(VOL_LIFT);
             if (vol) glass.backdrop(wall, (ctx.getResources().getDisplayMetrics().widthPixels - w) / 2, y);
             if (added && lp != null && (lp.height != h || lp.width != w || lp.y != y)) {
                 lp.height = h;
@@ -245,7 +255,7 @@ final class TopBanner {
     private void show() {
         if (added) return;
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(ctx)) return;
-        lp = new WindowManager.LayoutParams(callUp ? W : W_VOL, callUp ? H_CALL : H_VOL,
+        lp = new WindowManager.LayoutParams(px(callUp ? W : W_VOL), px(callUp ? H_CALL : H_VOL),
                 Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -253,7 +263,7 @@ final class TopBanner {
         lp.gravity = Gravity.TOP | Gravity.LEFT;
         int sw = ctx.getResources().getDisplayMetrics().widthPixels;
         lp.x = (sw - lp.width) / 2;                            // centred over the unit's box
-        lp.y = callUp ? 0 : -VOL_LIFT;
+        lp.y = callUp ? 0 : -px(VOL_LIFT);
         lp.windowAnimations = 0;
         try {
             wm.addView(root, lp);
@@ -268,7 +278,7 @@ final class TopBanner {
 
     private void hide() {
         if (!added) return;
-        root.animate().translationY(-(lp == null ? H_VOL : lp.height)).setDuration(220).withEndAction(new Runnable() {
+        root.animate().translationY(-(lp == null ? px(H_VOL) : lp.height)).setDuration(220).withEndAction(new Runnable() {
             @Override public void run() {
                 if (callUp || volUp) { root.setTranslationY(0); return; }       // came back meanwhile
                 try { wm.removeView(root); } catch (Throwable ignored) {}
@@ -454,7 +464,7 @@ final class TopBanner {
                 int bw = W_VOL / 10, bh = H_VOL / 10;
                 android.graphics.Bitmap small = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888);
                 Canvas c = new Canvas(small);
-                c.scale(bw / (float) W_VOL, bh / (float) H_VOL);
+                c.scale(bw / (W_VOL * Fit.scale), bh / (H_VOL * Fit.scale));      // the card is W_VOL x H_VOL scaled to the screen
                 c.translate(-x - ox, -Math.max(0, y) - oy);
                 c.scale(k, k);
                 Paint fp = new Paint(Paint.FILTER_BITMAP_FLAG);

@@ -30,7 +30,7 @@ import android.widget.TextView;
  *   ( Wi-Fi  iPhone   ) [ Now Playing  ] (Bright) (Vol)
  *   ( Bluetooth  On   ) [ prev play next] (ness ) (ume)
  *   ( Location  On    ) (Dark) (StandBy) (Night) (EQ)
- *   ( CarPlay         ) (Lyrics) (Settings) ( Navigation )
+ *   ( Phone           ) (Lyrics) (Settings) ( Navigation )
  *
  * Capsules for the switches with a name, circles for the one-tap buttons, capsule sliders; a switch that is on
  * turns white with a coloured symbol. Everything sinks in and springs back when touched.
@@ -44,7 +44,6 @@ final class ControlCenter {
         void volumeDone();
         void wifiSheet();
         void btSheet();
-        void carPlay();
         void standBy();
         void eqSheet();
         void lyrics();
@@ -56,10 +55,14 @@ final class ControlCenter {
         CharSequence artist();
         Bitmap art();
         boolean playing();
+        long position();          // ms into the song
+        long duration();          // song length in ms, 0 = not known
+        void seek(float f);       // 0..1 of the song
+        String source();          // where the sound comes from: "Bluetooth", "YouTube Music", ...
     }
 
     private static final int U = 112, GAP = 20;
-    private static final int GLASS = 0x38FFFFFF;          // frosted pane over the blurred screen
+    private static final int GLASS = 0x38FFFFFF;          // frosted pane over the blurred screen (fallback)
 
     private final Context ctx;
     private final FrameLayout parent;
@@ -71,8 +74,12 @@ final class ControlCenter {
     private ImageView art;
     private TextView title, artist;
     private Ui.GlyphView play;
-    private MusicUi.VolumeSlider bright, vol;
-    private Bitmap blurBmp;
+    private MusicUi.VolumeSlider bright, vol, volLine;
+    private MusicUi.EqBars wave;
+    private SongLine line;
+    private TextView elapsed, remain, outName;
+    private Ui.GlyphView outIcon;
+    private Bitmap blurBmp, frostBmp;
 
     ControlCenter(Context c, FrameLayout parent, Host h) { ctx = c; this.parent = parent; host = h; }
 
@@ -104,6 +111,7 @@ final class ControlCenter {
         grid.setUseDefaultMargins(false);
         grid.setClickable(true);                        // taps between modules don't close it
         grid.setClipChildren(false);
+        veil.setClipChildren(false);                    // a slider in the top row grows past the grid's edge: don't cut its head
         build();
         FrameLayout.LayoutParams gl = new FrameLayout.LayoutParams(6 * Ui.dp(U) + 5 * Ui.dp(GAP), 4 * Ui.dp(U) + 3 * Ui.dp(GAP),
                 Gravity.CENTER);
@@ -111,6 +119,7 @@ final class ControlCenter {
         parent.addView(veil, new FrameLayout.LayoutParams(-1, -1));
 
         refresh();
+        veil.post(tick);
         veil.setAlpha(0f);
         veil.animate().alpha(1f).setDuration(200).start();
         grid.setTranslationY(-Ui.dp(50));
@@ -127,7 +136,10 @@ final class ControlCenter {
         v.animate().alpha(0f).setDuration(220).withEndAction(new Runnable() {
             @Override public void run() {
                 parent.removeView(v);
-                if (blurBmp != null && veil == null) { blurBmp.recycle(); blurBmp = null; }   // give the memory back at once
+                if (veil == null) {                          // give the memory back at once
+                    if (blurBmp != null) { blurBmp.recycle(); blurBmp = null; }
+                    if (frostBmp != null) { frostBmp.recycle(); frostBmp = null; }
+                }
             }
         }).start();
     }
@@ -135,13 +147,14 @@ final class ControlCenter {
     // ------------------------------------------------------------ the iOS blur behind it
 
     /**
-     * The screen as it is now, shrunk to 1/10 size, box-blurred three times and dimmed. Stretched back over the
-     * screen it gives the heavy, colourful iOS blur. About 128 x 72 px: drawn once on opening, ~37 KB.
+     * The screen as it is now, shrunk to 1/6 size. Two copies, like iPadOS 26: a lightly blurred, dimmed one
+     * stretched behind everything (the wallpaper stays recognisable), and a heavily blurred, brighter one that
+     * only shows through the glass panels (frosted glass). About 213 x 120 px each, ~100 KB each, made once on opening.
      */
     private Bitmap blurredScreen() {
         int w = parent.getWidth(), h = parent.getHeight();
         if (w <= 0 || h <= 0) return null;
-        int sw = Math.max(16, w / 10), sh = Math.max(9, h / 10);
+        int sw = Math.max(16, w / 6), sh = Math.max(9, h / 6);
         try {
             Bitmap b = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(b);
@@ -149,21 +162,34 @@ final class ControlCenter {
             parent.draw(c);
             int[] px = new int[sw * sh];
             b.getPixels(px, 0, sw, 0, 0, sw, sh);
-            for (int i = 0; i < 3; i++) boxBlur(px, sw, sh, 3);
-            for (int i = 0; i < px.length; i++) {          // dim 35% and lift saturation a touch, like iOS's material
-                int p = px[i], r = (p >> 16) & 255, g = (p >> 8) & 255, bl = p & 255;
-                int l = (r * 3 + g * 6 + bl) / 10;
-                r = clamp((l + (r - l) * 13 / 10) * 65 / 100);
-                g = clamp((l + (g - l) * 13 / 10) * 65 / 100);
-                bl = clamp((l + (bl - l) * 13 / 10) * 65 / 100);
-                px[i] = 0xFF000000 | (r << 16) | (g << 8) | bl;
-            }
+            int[] fr = px.clone();
+            for (int i = 0; i < 2; i++) boxBlur(px, sw, sh, 1);
+            tone(px, 115, 72);                              // background: light blur, 28% darker
             b.setPixels(px, 0, sw, 0, 0, sw, sh);
             blurBmp = b;
+            try {
+                for (int i = 0; i < 3; i++) boxBlur(fr, sw, sh, 5);
+                tone(fr, 125, 88);                          // panels: heavy blur, only a little darker
+                Bitmap f = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888);
+                f.setPixels(fr, 0, sw, 0, 0, sw, sh);
+                frostBmp = f;
+            } catch (Throwable t) { frostBmp = null; }       // panels fall back to plain glass
             return b;
         } catch (Throwable t) {
             android.util.Log.w("GlassHome", "control center blur", t);
             return null;
+        }
+    }
+
+    /** Saturation (100 = same) and brightness (100 = same) in percent, in place. */
+    private static void tone(int[] px, int sat, int bright) {
+        for (int i = 0; i < px.length; i++) {
+            int p = px[i], r = (p >> 16) & 255, g = (p >> 8) & 255, bl = p & 255;
+            int l = (r * 3 + g * 6 + bl) / 10;
+            r = clamp((l + (r - l) * sat / 100) * bright / 100);
+            g = clamp((l + (g - l) * sat / 100) * bright / 100);
+            bl = clamp((l + (bl - l) * sat / 100) * bright / 100);
+            px[i] = 0xFF000000 | (r << 16) | (g << 8) | bl;
         }
     }
 
@@ -206,6 +232,13 @@ final class ControlCenter {
         Bitmap b = host.art();
         if (b != null) art.setImageBitmap(b); else art.setImageBitmap(Icons.glyphTile(Glyphs.MUSIC, 0xFFFF375F, Ui.dp(64)));
         play.set(host.playing() ? Glyphs.PAUSE : Glyphs.PLAY);
+        wave.set(host.playing());
+        wave.setVisibility(t == null || t.length() == 0 ? View.INVISIBLE : View.VISIBLE);
+        String src = host.source();
+        boolean bt = src == null || "Bluetooth".equals(src);
+        outIcon.set(bt ? Glyphs.BT : Glyphs.SPEAKER);
+        outName.setText(src == null || src.isEmpty() ? "Car Speakers" : src);
+        time();
         art.animate().scaleX(host.playing() ? 1f : 0.86f).scaleY(host.playing() ? 1f : 0.86f)
                 .setDuration(420).setInterpolator(new OvershootInterpolator(1.4f)).start();
     }
@@ -218,12 +251,13 @@ final class ControlCenter {
                 : s.bt == Connectivity.ON ? "Not Connected" : "Off");
         boolean g = gpsOn();
         gps.set(g, g ? "Always On" : "Off");
-        cp.set(false, "Tap to open");
+        cp.set(false, "Calls & Contacts");
         dark.on(Theme.dark);
         night.on(NightDim.get(ctx).enabled());
         eq.on(AudioFx.on);
         bright.set((NightDim.get(ctx).brightness() - 15) / 85f);
         vol.set(host.volume());
+        volLine.set(host.volume());
         music();
     }
 
@@ -233,11 +267,11 @@ final class ControlCenter {
         wifi = new Pill(Glyphs.WIFI, 0xFF0A84FF, "Wi-Fi");
         bt = new Pill(Glyphs.BT, 0xFF0A84FF, "Bluetooth");
         gps = new Pill(Glyphs.NAV, 0xFF30D158, "Location");
-        cp = new Pill(Glyphs.PLAY, 0xFFFF9F0A, "CarPlay");
+        cp = new Pill(Glyphs.PHONE, 0xFF30D158, "Phone");
         wifi.tap(new Runnable() { @Override public void run() { setWifi(!wifiOn()); } }, new Runnable() { @Override public void run() { hide(); host.wifiSheet(); } });
         bt.tap(new Runnable() { @Override public void run() { setBt(!btOn()); } }, new Runnable() { @Override public void run() { hide(); host.btSheet(); } });
         gps.tap(new Runnable() { @Override public void run() { GpsGuard.ensureOn(ctx); boolean g = gpsOn(); gps.set(g, g ? "Always On" : "Off"); } }, null);
-        cp.tap(new Runnable() { @Override public void run() { hide(); host.carPlay(); } }, null);
+        cp.tap(new Runnable() { @Override public void run() { hide(); host.phone(); } }, null);
         place(wifi.view, 0, 0, 2, 1);
         place(bt.view, 1, 0, 2, 1);
         place(gps.view, 2, 0, 2, 1);
@@ -251,7 +285,7 @@ final class ControlCenter {
         });
         place(capsule(bright), 0, 4, 1, 2);
         vol = slider(Glyphs.SPEAKER, 0xFF0A84FF, new MusicUi.VolumeSlider.Listener() {
-            @Override public void onLevel(float f) { host.setVolume(f); }
+            @Override public void onLevel(float f) { host.setVolume(f); volLine.set(f); }
             @Override public void onRelease() { host.volumeDone(); }
         });
         place(capsule(vol), 0, 5, 1, 2);
@@ -291,10 +325,95 @@ final class ControlCenter {
         grid.addView(v, p);
     }
 
-    /** Frosted glass with a soft shadow; radius U/2 makes capsules and circles, like iOS 26. */
-    private static void glass(View v, float radius) {
-        v.setBackground(new Ui.Glass(radius, GLASS));
-        Ui.lift(v, radius, 10);
+    /** Frosted liquid glass with a soft shadow; radius U/2 makes capsules and circles, like iOS 26. */
+    private void glass(View v, float radius) {
+        if (frostBmp != null && !frostBmp.isRecycled()) {
+            v.setBackground(new Frost(v, radius));
+            Ui.lift(v, radius, 8);
+        } else {
+            v.setBackground(new Ui.Glass(radius, GLASS));
+            Ui.lift(v, radius, 10);
+        }
+    }
+
+    /**
+     * iPadOS 26 liquid glass: the heavily blurred screen exactly behind the panel (so each panel is frosted,
+     * while the background around it stays sharper), a milky white tint, a soft light across the top and a
+     * bright rim that catches the light at the top-left and bottom-right corners. All of it is drawn only when
+     * the panel itself is drawn: no per-frame cost.
+     */
+    private final class Frost extends android.graphics.drawable.Drawable {
+        private final View owner;
+        private final float r;
+        private final Paint img = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG),
+                tint = new Paint(Paint.ANTI_ALIAS_FLAG), sheen = new Paint(Paint.ANTI_ALIAS_FLAG),
+                rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Matrix m = new android.graphics.Matrix();
+        private final android.graphics.RectF b = new android.graphics.RectF();
+        private android.graphics.BitmapShader shader;
+        private Bitmap shaderOf;
+        private int builtW = -1, builtH = -1;
+
+        Frost(View owner, float radius) {
+            this.owner = owner;
+            r = radius;
+            tint.setColor(0x2EFFFFFF);
+            rim.setStyle(Paint.Style.STROKE);
+            rim.setStrokeWidth(Math.max(1, Ui.dp(1.4f)));
+        }
+
+        @Override public void draw(Canvas c) {
+            b.set(getBounds());
+            float rad = Math.min(r, Math.min(b.width(), b.height()) / 2f);
+            Bitmap f = frostBmp;
+            if (f != null && !f.isRecycled()) {
+                if (shaderOf != f) {
+                    shader = new android.graphics.BitmapShader(f, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+                    shaderOf = f;
+                }
+                // where this panel rests on the screen (its layout position, so the open animation doesn't shift it)
+                float ox = 0, oy = 0;
+                View x = owner;
+                while (x != null && x != parent) {
+                    ox += x.getLeft();
+                    oy += x.getTop();
+                    android.view.ViewParent vp = x.getParent();
+                    x = vp instanceof View ? (View) vp : null;
+                }
+                float sx = parent.getWidth() / (float) f.getWidth(), sy = parent.getHeight() / (float) f.getHeight();
+                m.setScale(sx, sy);
+                m.postTranslate(-ox, -oy);
+                shader.setLocalMatrix(m);
+                img.setShader(shader);
+                c.drawRoundRect(b, rad, rad, img);
+            } else {
+                tint.setColor(GLASS);
+            }
+            int w = Math.round(b.width()), h = Math.round(b.height());
+            if (w != builtW || h != builtH) {
+                builtW = w; builtH = h;
+                sheen.setShader(new android.graphics.LinearGradient(0, b.top, 0, b.top + b.height() * 0.5f,
+                        0x1FFFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP));
+                rim.setShader(new android.graphics.LinearGradient(b.left, b.top, b.right, b.bottom,
+                        new int[]{0xC0FFFFFF, 0x26FFFFFF, 0x14FFFFFF, 0x26FFFFFF, 0x8CFFFFFF},
+                        new float[]{0f, 0.3f, 0.5f, 0.7f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+            }
+            c.drawRoundRect(b, rad, rad, tint);
+            c.drawRoundRect(b, rad, rad, sheen);
+            float in = rim.getStrokeWidth() / 2f;
+            b.inset(in, in);
+            c.drawRoundRect(b, rad - in, rad - in, rim);
+        }
+
+        @Override public void getOutline(android.graphics.Outline o) {
+            android.graphics.Rect bb = getBounds();
+            o.setRoundRect(bb.left, bb.top, bb.right, bb.bottom, Math.min(r, Math.min(bb.width(), bb.height()) / 2f));
+            o.setAlpha(0.5f);
+        }
+
+        @Override public void setAlpha(int a) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     private static GradientDrawable white(float radius) {
@@ -304,49 +423,168 @@ final class ControlCenter {
         return d;
     }
 
+    /**
+     * Now Playing, like iPadOS 26's expanded music module: cover, title, artist and a little waveform; the song's
+     * progress with time played and time left (drag to seek); big previous / play / next; a volume line between a
+     * small and a big speaker; and a pill naming where the sound comes from (Bluetooth, YouTube Music...).
+     */
     private View nowPlaying() {
         LinearLayout m = new LinearLayout(ctx);
         m.setOrientation(LinearLayout.VERTICAL);
-        m.setPadding(Ui.dp(24), Ui.dp(24), Ui.dp(24), Ui.dp(16));
-        glass(m, Ui.dp(44));
+        m.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(12));
+        glass(m, Ui.dp(40));
         m.setClickable(true);
+        m.setClipChildren(false);                       // buttons and lines grow past their rows while touched
         m.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { hide(); host.lyrics(); } });
+
         LinearLayout top = new LinearLayout(ctx);
         top.setGravity(Gravity.CENTER_VERTICAL);
         art = new ImageView(ctx);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setOutlineProvider(new ViewOutlineProvider() {
-            @Override public void getOutline(View x, Outline o) { o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), Ui.dp(14)); }
+            @Override public void getOutline(View x, Outline o) { o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), Ui.dp(10)); }
         });
         art.setClipToOutline(true);
-        art.setElevation(Ui.dp(6));
-        top.addView(art, new LinearLayout.LayoutParams(Ui.dp(72), Ui.dp(72)));
+        art.setElevation(Ui.dp(4));
+        top.addView(art, new LinearLayout.LayoutParams(Ui.dp(52), Ui.dp(52)));
         LinearLayout t = new LinearLayout(ctx);
         t.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
-        tl.leftMargin = Ui.dp(14);
+        tl.leftMargin = Ui.dp(12);
+        tl.rightMargin = Ui.dp(8);
         top.addView(t, tl);
-        title = Ui.text(ctx, 18, 0xFFFFFFFF, Ui.SEMI);
+        title = Ui.text(ctx, 15, 0xFFFFFFFF, Ui.SEMI);
         t.addView(title);
-        artist = Ui.text(ctx, 15, 0xB3FFFFFF, Ui.REG);
+        artist = Ui.text(ctx, 13, 0xBFFFFFFF, Ui.REG);
         LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2);
         al.topMargin = Ui.dp(3);
         t.addView(artist, al);
+        wave = new MusicUi.EqBars(ctx);
+        wave.setAlpha(0.85f);
+        top.addView(wave, new LinearLayout.LayoutParams(Ui.dp(16), Ui.dp(13)));
         m.addView(top);
+
         m.addView(new View(ctx), new LinearLayout.LayoutParams(-1, 0, 1));
+        line = new SongLine(ctx);
+        m.addView(line, new LinearLayout.LayoutParams(-1, Ui.dp(14)));
+        LinearLayout times = new LinearLayout(ctx);
+        elapsed = Ui.text(ctx, 11, 0xBFFFFFFF, Ui.SEMI);
+        remain = Ui.text(ctx, 11, 0xBFFFFFFF, Ui.SEMI);
+        times.addView(elapsed);
+        times.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1));
+        times.addView(remain);
+        LinearLayout.LayoutParams tml = new LinearLayout.LayoutParams(-1, -2);
+        tml.topMargin = Ui.dp(2);
+        m.addView(times, tml);
+
         LinearLayout ctr = new LinearLayout(ctx);
         ctr.setGravity(Gravity.CENTER_VERTICAL);
+        ctr.setPadding(Ui.dp(14), 0, Ui.dp(14), 0);
         Ui.GlyphView prev = control(Glyphs.PREV), next = control(Glyphs.NEXT);
         play = control(Glyphs.PLAY);
-        play.scale = 0.66f;
-        ctr.addView(prev, new LinearLayout.LayoutParams(0, Ui.dp(64), 1));
-        ctr.addView(play, new LinearLayout.LayoutParams(0, Ui.dp(64), 1));
-        ctr.addView(next, new LinearLayout.LayoutParams(0, Ui.dp(64), 1));
+        play.scale = 0.74f;
+        ctr.setClipChildren(false);
+        ctr.addView(prev, new LinearLayout.LayoutParams(0, Ui.dp(42), 1));
+        ctr.addView(play, new LinearLayout.LayoutParams(0, Ui.dp(42), 1));
+        ctr.addView(next, new LinearLayout.LayoutParams(0, Ui.dp(42), 1));
         prev.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { host.media(0); } });
         play.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { host.media(1); } });
         next.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { host.media(2); } });
-        m.addView(ctr, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
+        cl.topMargin = Ui.dp(2);
+        m.addView(ctr, cl);
+
+        volLine = new MusicUi.VolumeSlider(ctx);
+        volLine.horizontal = true;
+        volLine.setListener(new MusicUi.VolumeSlider.Listener() {
+            @Override public void onLevel(float f) { host.setVolume(f); if (vol != null) vol.set(f); }
+            @Override public void onRelease() { host.volumeDone(); }
+        });
+        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-1, Ui.dp(22));
+        vl.topMargin = Ui.dp(2);
+        m.addView(volLine, vl);
+
+        LinearLayout out = new LinearLayout(ctx);
+        out.setGravity(Gravity.CENTER_VERTICAL);
+        out.setPadding(Ui.dp(10), 0, Ui.dp(14), 0);
+        GradientDrawable ob = new GradientDrawable();
+        ob.setColor(0x2EFFFFFF);
+        ob.setCornerRadius(Ui.dp(13));
+        ob.setStroke(Math.max(1, Ui.dp(1)), 0x26FFFFFF);
+        out.setBackground(ob);
+        outIcon = new Ui.GlyphView(ctx, Glyphs.BT, 0xFFFFFFFF);
+        outIcon.scale = 0.8f;
+        out.addView(outIcon, new LinearLayout.LayoutParams(Ui.dp(16), Ui.dp(16)));
+        outName = Ui.text(ctx, 12, 0xFFFFFFFF, Ui.SEMI);
+        outName.setShadowLayer(0, 0, 0, 0);
+        outName.setMaxWidth(Ui.dp(150));
+        LinearLayout.LayoutParams onl = new LinearLayout.LayoutParams(-2, -2);
+        onl.leftMargin = Ui.dp(6);
+        out.addView(outName, onl);
+        taps(out, new Runnable() { @Override public void run() { hide(); host.btSheet(); } }, null);
+        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-2, Ui.dp(26));
+        ol.gravity = Gravity.CENTER_HORIZONTAL;
+        ol.topMargin = Ui.dp(6);
+        m.addView(out, ol);
         return m;
+    }
+
+    /** Time played / time left and the progress line, once a second while the Control Center is open. */
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (veil == null) return;
+            time();
+            veil.postDelayed(this, 1000);
+        }
+    };
+
+    private void time() {
+        if (line == null) return;
+        boolean song = host.title() != null && host.title().length() > 0;
+        long dur = song ? host.duration() : 0, pos = song ? host.position() : 0;
+        if (dur > 0) {
+            if (pos > dur) pos = dur;
+            line.set(pos / (float) dur);
+            elapsed.setText(MusicUi.time(pos));
+            remain.setText("-" + MusicUi.time(dur - pos));
+        } else {
+            line.set(0);
+            elapsed.setText(song ? MusicUi.time(pos) : "0:00");
+            remain.setText(song ? "--:--" : "-0:00");
+        }
+    }
+
+    /** The song's progress: a thick white line on a faint track; thicker while dragged, seeks on release. */
+    private final class SongLine extends View {
+        private float f;
+        private boolean drag;
+        private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG), fg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF r = new android.graphics.RectF();
+
+        SongLine(Context c) { super(c); bg.setColor(0x40FFFFFF); fg.setColor(0xF2FFFFFF); }
+
+        void set(float v) { if (!drag && Math.abs(v - f) > 0.001f) { f = v; invalidate(); } }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (host.duration() <= 0) return false;
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN) { drag = true; getParent().requestDisallowInterceptTouchEvent(true); Ui.zoom(this, true, 1.08f); }
+            f = Math.max(0f, Math.min(1f, e.getX() / Math.max(1, getWidth())));
+            if (a == MotionEvent.ACTION_UP) { drag = false; host.seek(f); Ui.zoom(this, false, 1f); }
+            if (a == MotionEvent.ACTION_CANCEL) { drag = false; Ui.zoom(this, false, 1f); }
+            invalidate();
+            return true;
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float h = drag ? Ui.dp(10) : Ui.dp(7), cy = getHeight() / 2f, rad = h / 2f;
+            r.set(0, cy - h / 2f, getWidth(), cy + h / 2f);
+            c.drawRoundRect(r, rad, rad, bg);
+            if (f > 0) {
+                r.right = Math.max(h, getWidth() * f);
+                c.drawRoundRect(r, rad, rad, fg);
+            }
+        }
     }
 
     private Ui.GlyphView control(int g) {
@@ -368,6 +606,7 @@ final class ControlCenter {
 
     private View capsule(MusicUi.VolumeSlider s) {
         FrameLayout f = new FrameLayout(ctx);
+        s.zoomView = f;                                 // the whole glass capsule grows while you drag it
         glass(f, Ui.dp(U) / 2f);
         f.setClipToOutline(true);                       // the fill follows the capsule's round ends
         f.addView(s, new FrameLayout.LayoutParams(-1, -1));

@@ -43,11 +43,11 @@ final class Dock extends FrameLayout {
     }
 
     static final String HOME = "home", NAV = "sys:nav", MUSIC = "sys:music", PHONE = "sys:phone",
-            CARPLAY = "carplay",
             DARK = "dark", STANDBY = "standby", BRIGHT = "bright", VOLUME = "volume", EQ = "eq", APPS = "apps", APP = "app:";
     /** Screen x (centre) of the item last tapped, so a pop-up can open right above it. */
     static float lastX;
-    private static final String PREF = "dock", KEY = "items", DEFAULT = NAV + "," + MUSIC + "," + PHONE + "," + CARPLAY;
+    private static final String PREF = "dock", KEY = "items", DEFAULT = NAV + "," + MUSIC + "," + PHONE;
+    private static final String OLD_CARPLAY = "carplay";     // CarPlay was removed: docks saved with it drop it
     /** One frame-aligned pop: 10 frames at 60 Hz. */
     private static final int POP_MS = 167;
     private static final android.view.animation.Interpolator EASE = new android.view.animation.DecelerateInterpolator(1.8f);
@@ -111,7 +111,7 @@ final class Dock extends FrameLayout {
     static List<String> pinned(Context c) {
         String s = c.getSharedPreferences(PREF, 0).getString(KEY, DEFAULT);
         List<String> l = new ArrayList<>();
-        for (String k : s.split(",")) if (!k.isEmpty() && !l.contains(k)) l.add(k);
+        for (String k : s.split(",")) if (!k.isEmpty() && !l.contains(k) && !OLD_CARPLAY.equals(k)) l.add(k);
         return l;
     }
 
@@ -138,7 +138,6 @@ final class Dock extends FrameLayout {
     }
 
     static void remove(Context c, String key) {
-        if (CARPLAY.equals(key)) c.getSharedPreferences(PREF, 0).edit().putBoolean("carplay_off", true).apply();
         List<String> l = pinned(c);
         if (l.remove(key)) save(c, l);
     }
@@ -146,21 +145,6 @@ final class Dock extends FrameLayout {
     static void reset(Context c) {
         c.getSharedPreferences(PREF, 0).edit().remove(KEY).remove("carplay_off").apply();
         refreshAll();
-    }
-
-    /** Puts CarPlay on docks that were saved before it existed. Skipped after the driver removes it. */
-    private static void ensureCarPlay(Context c) {
-        android.content.SharedPreferences p = c.getSharedPreferences(PREF, 0);
-        if (p.getBoolean("carplay_off", false) || !p.contains(KEY) || !carPlayInstalled(c)) return;
-        String s = p.getString(KEY, "");
-        List<String> l = new ArrayList<>();
-        for (String k : s.split(",")) if (!k.isEmpty() && !l.contains(k)) l.add(k);
-        if (l.contains(CARPLAY) || l.size() >= MAX_PINNED) return;
-        int at = l.indexOf(PHONE);
-        l.add(at >= 0 ? at + 1 : l.size(), CARPLAY);
-        StringBuilder b = new StringBuilder();
-        for (String k : l) { if (b.length() > 0) b.append(','); b.append(k); }
-        p.edit().putString(KEY, b.toString()).apply();
     }
 
     static void refreshAll() {
@@ -173,17 +157,8 @@ final class Dock extends FrameLayout {
     /** Dark mode switched: every dock redraws its tiles and glass. */
     static void rethemeAll() { refreshAll(); }
 
-    /** The CarPlay app (DiPlay) is on the unit: without it the CarPlay button would lead nowhere. */
-    private static boolean carPlayInstalled(Context c) {
-        for (String pkg : new String[]{"com.shihab.diplay", "com.shihab.diplay.hudtest"}) {
-            try { c.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception ignored) {}
-        }
-        return false;
-    }
-
     private void populate() {
         Context c = getContext();
-        ensureCarPlay(c);
         shelf.removeAllViews();
         items.clear();
         // Latest Mac dock: a thin glass pill. Fill stays very light so the wallpaper reads through.
@@ -191,7 +166,6 @@ final class Dock extends FrameLayout {
         List<String> keys = new ArrayList<>();
         keys.add(HOME);
         keys.addAll(pinned(c));
-        if (!carPlayInstalled(c)) keys.remove(CARPLAY);      // app removed: hide its button (comes back if reinstalled)
         keys.add(null);                                   // divider
         AudioFx.load(c);
         keys.addAll(Arrays.asList(DARK, STANDBY, BRIGHT, VOLUME, EQ, APPS));
@@ -235,7 +209,6 @@ final class Dock extends FrameLayout {
             case NAV: return "Navigation";
             case MUSIC: return "Music";
             case PHONE: return "Phone";
-            case CARPLAY: return "CarPlay";
             case DARK: return Theme.dark ? "Dark Mode: On" : "Dark Mode: Off";
             case STANDBY: return "Screensaver";
             case BRIGHT: return "Brightness";
@@ -252,7 +225,6 @@ final class Dock extends FrameLayout {
             case NAV: return app(Glyphs.NAV, 0xFF0A84FF, s);
             case MUSIC: return app(Glyphs.MUSIC, 0xFFFA233B, s);
             case PHONE: return app(Glyphs.PHONE, 0xFF34C759, s);
-            case CARPLAY: return app(Glyphs.PLAY, 0xFF32D74B, s);
             case HOME: return app(Glyphs.HOME, 0xFF007AFF, s);
             case APPS: return app(Glyphs.APPS4, 0xFF8E8E93, s);
             case DARK: return app(Glyphs.CRESCENT, 0xFF1C1C3A, s);
@@ -353,7 +325,6 @@ final class Dock extends FrameLayout {
         m.getMenu().add(Menu.NONE, 3, 2, "Add apps… (long-press an app in Apps)");
         List<String> now = pinned(c);
         for (String k : new String[]{NAV, MUSIC, PHONE}) if (!now.contains(k)) m.getMenu().add(Menu.NONE, 10 + Arrays.asList(NAV, MUSIC, PHONE).indexOf(k), 3, "Add " + sysName(k));
-        if (!now.contains(CARPLAY) && carPlayInstalled(c)) m.getMenu().add(Menu.NONE, 13, 3, "Add CarPlay");
         m.getMenu().add(Menu.NONE, 2, 9, "Reset Dock");
         m.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override public boolean onMenuItemClick(MenuItem mi) {
@@ -365,16 +336,6 @@ final class Dock extends FrameLayout {
                     List<String> l = pinned(c);
                     if (l.size() >= MAX_PINNED) Toast.makeText(c, "The Dock is full", Toast.LENGTH_SHORT).show();
                     else { l.add(new String[]{NAV, MUSIC, PHONE}[id - 10]); save(c, l); }
-                } else if (id == 13) {
-                    c.getSharedPreferences(PREF, 0).edit().putBoolean("carplay_off", false).apply();
-                    List<String> l = pinned(c);
-                    if (l.contains(CARPLAY)) return true;
-                    if (l.size() >= MAX_PINNED) Toast.makeText(c, "The Dock is full", Toast.LENGTH_SHORT).show();
-                    else {
-                        int at = l.indexOf(PHONE);
-                        l.add(at >= 0 ? at + 1 : l.size(), CARPLAY);
-                        save(c, l);
-                    }
                 }
                 return true;
             }

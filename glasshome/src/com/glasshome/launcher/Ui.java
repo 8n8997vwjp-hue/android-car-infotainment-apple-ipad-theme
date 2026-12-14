@@ -393,8 +393,8 @@ final class Ui {
     private static final android.view.animation.Interpolator SPRING = new android.view.animation.OvershootInterpolator(2.6f);
 
     /**
-     * Touch feedback, like iOS: the button sinks in quickly as the finger lands, then springs back
-     * (slightly past full size) when it lifts. Animated on the GPU, so it stays smooth on this unit.
+     * Touch feedback, like iOS 26: the button grows a little as the finger lands (you feel you are holding it),
+     * then springs back to its size when the finger lifts. Animated on the GPU, so it stays smooth on this unit.
      */
     static void pressable(View v) {
         // Android 8+ paints the old theme's yellow selector on a tapped/focused view; we have our own press effect
@@ -402,16 +402,67 @@ final class Ui {
         v.setOnTouchListener(new View.OnTouchListener() {
             @Override public boolean onTouch(View view, MotionEvent e) {
                 int a = e.getActionMasked();
-                if (a == MotionEvent.ACTION_DOWN) {
-                    view.animate().cancel();
-                    view.animate().scaleX(0.9f).scaleY(0.9f).alpha(0.82f).setDuration(90)
-                            .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-                } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-                    view.animate().cancel();
-                    view.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(300).setInterpolator(SPRING).start();
-                }
+                if (a == MotionEvent.ACTION_DOWN) zoom(view, true, 1.18f);
+                else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) zoom(view, false, 1f);
                 return false;
             }
         });
     }
+
+    /** Grows a view while it is held or dragged (k = how much), or springs it back to its size (on = false). */
+    static void zoom(final View v, boolean on, float k) {
+        if (v == null) return;
+        v.animate().cancel();
+        v.animate().setListener(null);
+        if (on) {
+            unclip(v);
+            v.animate().scaleX(k).scaleY(k).setDuration(130)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        } else {
+            v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(320).setInterpolator(SPRING)
+                    .setListener(new android.animation.AnimatorListenerAdapter() {
+                        @Override public void onAnimationEnd(android.animation.Animator a) {
+                            v.animate().setListener(null);
+                            reclip(v);
+                        }
+                    }).start();
+        }
+    }
+
+    /**
+     * While a button grows, nothing around it may cut it: every parent up to the screen stops clipping its
+     * children and its padding, and a parent clipped to its rounded outline lets go of it. Each parent's own
+     * setting is kept on the button and put back once it has sprung back to its size. A scrolling list still
+     * keeps its edge (its other rows would spill out).
+     */
+    private static void unclip(View v) {
+        if (v.getTag(R_CLIP) != null) return;               // already lifted (a second finger, a quick re-press)
+        java.util.ArrayList<Object[]> saved = new java.util.ArrayList<>();
+        android.view.ViewParent p = v.getParent();
+        while (p instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) p;
+            if (g instanceof android.widget.ScrollView || g instanceof android.widget.HorizontalScrollView
+                    || g instanceof android.widget.AdapterView) break;
+            saved.add(new Object[]{g, g.getClipChildren(), g.getClipToPadding(), g.getClipToOutline()});
+            g.setClipChildren(false);
+            g.setClipToPadding(false);
+            p = g.getParent();
+        }
+        v.setTag(R_CLIP, saved);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void reclip(View v) {
+        Object t = v.getTag(R_CLIP);
+        v.setTag(R_CLIP, null);
+        if (!(t instanceof java.util.ArrayList)) return;
+        for (Object[] s : (java.util.ArrayList<Object[]>) t) {
+            android.view.ViewGroup g = (android.view.ViewGroup) s[0];
+            g.setClipChildren((Boolean) s[1]);
+            g.setClipToPadding((Boolean) s[2]);
+        }
+    }
+
+    /** View tag key for the parents' clipping kept while a button is held. */
+    private static final int R_CLIP = 0x7f0c5e01;
 }

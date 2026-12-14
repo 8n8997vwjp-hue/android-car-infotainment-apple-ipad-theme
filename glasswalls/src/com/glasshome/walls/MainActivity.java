@@ -63,13 +63,29 @@ public final class MainActivity extends Activity {
 
     private int dp(float v) { return Math.round(v * density); }
 
+    /**
+     * Fits any head-unit screen: the app was designed on 1280 x 720 at 160 dpi, so it is laid out at that size and
+     * scaled to the real screen (1024 x 600 -> 0.8, 1920 x 720 -> 1, 2000 x 1200 -> 1.56). Text follows the same scale.
+     */
+    private void fit() {
+        float s = Math.min(screenW / 1280f, screenH / 720f);
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        if (!(s >= 0.4f && s <= 4f)) s = dm.density;
+        float font = getResources().getConfiguration().fontScale;
+        if (!(font > 0.5f && font < 3f)) font = 1f;
+        dm.density = s;
+        dm.scaledDensity = s * font;
+        dm.densityDpi = Math.round(160 * s);
+        density = s;
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        density = getResources().getDisplayMetrics().density;
         android.util.DisplayMetrics m = new android.util.DisplayMetrics();
         ((WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(m);
         screenW = Math.max(m.widthPixels, m.heightPixels);
         screenH = Math.min(m.widthPixels, m.heightPixels);
+        fit();
 
         root = new FrameLayout(this);
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF1B2A3A, 0xFF07090D});

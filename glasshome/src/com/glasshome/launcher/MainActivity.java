@@ -713,7 +713,7 @@ public class MainActivity extends Activity {
         NightDim.start(this);
         AudioFx.init(this);                 // bring back the saved equalizer
         RouteHub.restore(this);             // a route picked in "Where to?" survives Glass Home being closed by the unit
-        Ui.density = getResources().getDisplayMetrics().density;
+        Ui.density = Fit.apply(this);      // fit any head-unit screen (designed on 1280 x 720)
         Ui.fonts(this);
         Theme.init(this);
         Window w = getWindow();
@@ -931,8 +931,14 @@ public class MainActivity extends Activity {
         // That is not a car start. The hello plays only when boot or ignition sends screen=welcome.
     }
 
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        Fit.apply(this);                    // Android puts its own dpi back after a change: fit the screen again
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        Fit.apply(this);
         resumed = true;
         hideBars();
         updateClock();
@@ -1180,7 +1186,8 @@ public class MainActivity extends Activity {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
             ccY0 = e.getRawY();
-            ccTrack = ccY0 < Ui.dp(36) && !overlayOpen() && !gallery.showing() && (cc == null || !cc.showing());
+            ccTrack = ccY0 < Ui.dp(36) && !overlayOpen() && !gallery.showing() && (cc == null || !cc.showing())
+                    && !on(homeClock, e);              // a swipe down on the time switches the clock, not the Control Center
         } else if (ccTrack && a == MotionEvent.ACTION_MOVE && e.getRawY() - ccY0 > Ui.dp(60)) {
             ccTrack = false;
             swTracking = false;
@@ -1210,6 +1217,12 @@ public class MainActivity extends Activity {
         }
         if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) swTracking = false;
         return super.dispatchTouchEvent(e);
+    }
+
+    private static boolean on(View v, MotionEvent e) {
+        if (v == null || !v.isShown()) return false;
+        android.graphics.Rect r = new android.graphics.Rect();
+        return v.getGlobalVisibleRect(r) && r.contains((int) e.getRawX(), (int) e.getRawY());
     }
 
     /** A sheet, the keyboard or the hello is on top: its sliders and keys get every drag, the page never swipes. */
@@ -1339,7 +1352,6 @@ public class MainActivity extends Activity {
             case Dock.NAV: show(navScreen.view); break;
             case Dock.MUSIC: showMusicScreen(); break;
             case Dock.PHONE: showPhone(); break;
-            case Dock.CARPLAY: openCarPlay(); break;
             case Dock.APPS: showApps(); break;
             case Dock.DARK: Theme.toggle(); break;
             case Dock.STANDBY: gallery.start(StandBy.defaultStyle()); break;
@@ -1485,21 +1497,67 @@ public class MainActivity extends Activity {
         LinearLayout topRow = new LinearLayout(this);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
         topRow.setPadding(Ui.dp(24), Ui.dp(14), Ui.dp(24), 0);
-        LinearLayout clockBox = new LinearLayout(this);
+        // the time: digital or an Apple-style analog clock; swipe up / down on it to switch (remembered)
+        final FrameLayout clockFrame = new FrameLayout(this);
+        clockFrame.setClipChildren(false);
+        final LinearLayout clockBox = new LinearLayout(this);
         clockBox.setOrientation(LinearLayout.VERTICAL);
-        TextView bigClock = Ui.text(this, 76, WHITE, Ui.THIN);
-        bigClock.setLetterSpacing(-0.02f);
+        // was Thin 76sp: too faint over a bright wallpaper. Medium weight and a soft dark shadow read at a glance
+        TextView bigClock = Ui.text(this, 84, WHITE, Ui.D_MED);
+        bigClock.setLetterSpacing(-0.03f);
         bigClock.setEllipsize(null);
+        bigClock.setShadowLayer(Ui.dp(10), 0, Ui.dp(2), 0x73000000);
         bigClock.setMinWidth(Math.round(bigClock.getPaint().measureText("88:88")) + Ui.dp(8));
         barClocks.add(bigClock);
         clockBox.addView(bigClock, new LinearLayout.LayoutParams(-1, -2));
-        TextView bigDate = Ui.text(this, 18, Ui.DIM, Ui.REG);
+        TextView bigDate = Ui.text(this, 18, 0xEBFFFFFF, Ui.MED);
+        bigDate.setShadowLayer(Ui.dp(6), 0, Ui.dp(1), 0x66000000);
         barDates.add(bigDate);
         LinearLayout.LayoutParams bdl = new LinearLayout.LayoutParams(-1, -2);
         bdl.leftMargin = Ui.dp(4);
-        bdl.topMargin = -Ui.dp(4);          // digits have no descender: tuck the date up under the clock
+        bdl.topMargin = -Ui.dp(2);          // digits have no descender: tuck the date up under the clock
         clockBox.addView(dateWithNet(bigDate), bdl);       // "Mon, Nov 30   ↓ 1.2 MB/s": inside the clock's own width
-        topRow.addView(clockBox, sized(230, -2));
+        clockFrame.addView(clockBox, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
+
+        final LinearLayout anaBox = new LinearLayout(this);
+        anaBox.setGravity(Gravity.CENTER_VERTICAL);
+        anaBox.addView(new AnalogClock(this), sized(138, 138));
+        LinearLayout anaText = new LinearLayout(this);
+        anaText.setOrientation(LinearLayout.VERTICAL);
+        anaDay = Ui.text(this, 19, 0xFFFF453A, Ui.SEMI);        // "SUNDAY" in red, like Apple's calendar
+        anaDay.setShadowLayer(Ui.dp(6), 0, Ui.dp(1), 0x59000000);
+        anaText.addView(anaDay);
+        anaDate = Ui.text(this, 32, WHITE, Ui.D_SEMI);           // "Dec 13"
+        anaDate.setShadowLayer(Ui.dp(8), 0, Ui.dp(2), 0x66000000);
+        anaText.addView(anaDate);
+        LinearLayout.LayoutParams atl = new LinearLayout.LayoutParams(0, -2, 1);
+        atl.leftMargin = Ui.dp(14);
+        anaBox.addView(anaText, atl);
+        clockFrame.addView(anaBox, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
+
+        boolean analog = getSharedPreferences("look", 0).getBoolean("analog_clock", false);
+        clockBox.setVisibility(analog ? View.GONE : View.VISIBLE);
+        anaBox.setVisibility(analog ? View.VISIBLE : View.GONE);
+        clockFrame.setOnTouchListener(new View.OnTouchListener() {
+            float x0, y0;
+            boolean done;
+            @Override public boolean onTouch(View x, MotionEvent e) {
+                int a = e.getActionMasked();
+                if (a == MotionEvent.ACTION_DOWN) { x0 = e.getRawX(); y0 = e.getRawY(); done = false; return true; }
+                if (a == MotionEvent.ACTION_MOVE && !done) {
+                    float dx = e.getRawX() - x0, dy = e.getRawY() - y0;
+                    if (Math.abs(dy) > Ui.dp(30) && Math.abs(dy) > Math.abs(dx)) {
+                        done = true;
+                        boolean toAnalog = clockBox.getVisibility() == View.VISIBLE;
+                        getSharedPreferences("look", 0).edit().putBoolean("analog_clock", toAnalog).apply();
+                        swapClock(toAnalog ? clockBox : anaBox, toAnalog ? anaBox : clockBox, dy > 0);
+                    }
+                }
+                return true;
+            }
+        });
+        homeClock = clockFrame;
+        topRow.addView(clockFrame, sized(285, -2));
 
         LinearLayout speed = new LinearLayout(this);
         speed.setGravity(Gravity.CENTER_VERTICAL);
@@ -1548,6 +1606,7 @@ public class MainActivity extends Activity {
         placeTv.setMaxWidth(Ui.dp(200));
         wt.addView(placeTv);
         topRow.addView(weather);
+        weatherLayer.moonAnchor = wt;                    // tonight's moon sits just under the temperature, where it shows
         weather.setLongClickable(true);                 // long-press: preview each weather effect in turn
         weather.setOnLongClickListener(new View.OnLongClickListener() {
             @Override public boolean onLongClick(View x) {
@@ -1651,7 +1710,7 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------ Control Center (swipe down from the top edge)
 
     private ControlCenter cc;
-    private String ccTitle, ccArtist;
+    private String ccTitle, ccArtist, ccSource;
     private boolean ccPlaying;
 
     private ControlCenter controlCenter() {
@@ -1662,7 +1721,6 @@ public class MainActivity extends Activity {
             @Override public void volumeDone() { lastVolStep = -1; ui.postDelayed(new Runnable() { @Override public void run() { readVolume(); } }, 250); }
             @Override public void wifiSheet() { connectSheet().show(ConnectSheet.WIFI); }
             @Override public void btSheet() { connectSheet().show(ConnectSheet.BT); }
-            @Override public void carPlay() { openCarPlay(); }
             @Override public void standBy() { gallery.start(StandBy.defaultStyle()); }
             @Override public void eqSheet() { MainActivity.this.eqSheet().show(); }
             @Override public void lyrics() { showMusicScreen(); if (musicView != null && listenerAllowed) setMusicView(2); }
@@ -1674,6 +1732,24 @@ public class MainActivity extends Activity {
             @Override public CharSequence artist() { return ccArtist; }
             @Override public Bitmap art() { return nowArt; }
             @Override public boolean playing() { return ccPlaying; }
+            @Override public long position() { return livePosition(); }
+            @Override public long duration() { return nowDur; }
+            @Override public String source() { return ccSource; }
+            @Override public void seek(float f) {
+                if (controller == null) return;
+                try {
+                    MediaMetadata m = controller.getMetadata();
+                    PlaybackState s = controller.getPlaybackState();
+                    long dur = m == null ? 0 : m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+                    if (dur <= 0) dur = nowDur;
+                    if (dur > 0 && s != null && (s.getActions() & PlaybackState.ACTION_SEEK_TO) != 0) {
+                        long to = (long) (f * dur);
+                        controller.getTransportControls().seekTo(to);
+                        nowPos = to;
+                        nowPosAt = SystemClock.elapsedRealtime();
+                    }
+                } catch (Throwable ignored) {}
+            }
         });
         return cc;
     }
@@ -2815,22 +2891,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void openCarPlay() {
-        String[] flats = {
-                "com.shihab.diplay.hudtest/com.shilapi.xcertplay.DiPlayActivity",
-                "com.shihab.diplay/com.shilapi.xcertplay.DiPlayActivity"
-        };
-        for (String flat : flats) {
-            ComponentName cn = ComponentName.unflattenFromString(flat);
-            try {
-                getPackageManager().getActivityInfo(cn, 0);
-                launch(cn);
-                return;
-            } catch (Exception ignored) {}
-        }
-        Toast.makeText(this, "CarPlay isn't installed", Toast.LENGTH_SHORT).show();
-    }
-
     private void launch(ComponentName cn) {
         try {
             Intent i = new Intent(Intent.ACTION_MAIN);
@@ -2982,6 +3042,23 @@ public class MainActivity extends Activity {
         }
     };
 
+    private TextView anaDay, anaDate;
+    private View homeClock;
+
+    /** Swipe on the time: the old face slides away in the swipe's direction and the other one follows it in. */
+    private void swapClock(final View out, View in, boolean down) {
+        float d = Ui.dp(36) * (down ? 1 : -1);
+        out.animate().cancel();
+        out.animate().translationY(d).alpha(0f).setDuration(180).withEndAction(new Runnable() {
+            @Override public void run() { out.setVisibility(View.GONE); out.setTranslationY(0); out.setAlpha(1f); }
+        }).start();
+        in.setVisibility(View.VISIBLE);
+        in.setAlpha(0f);
+        in.setTranslationY(-d);
+        in.animate().translationY(0).alpha(1f).setDuration(320).setStartDelay(60)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.2f)).start();
+    }
+
     private void updateClock() {
         Date now = new Date();
         String hm = new SimpleDateFormat("h:mm", Locale.US).format(now);
@@ -2995,6 +3072,10 @@ public class MainActivity extends Activity {
             t.setText(sp);
         }
         for (TextView t : barDates) t.setText(d);
+        if (anaDay != null) {
+            anaDay.setText(new SimpleDateFormat("EEEE", EN).format(now).toUpperCase(EN));
+            anaDate.setText(new SimpleDateFormat("MMM d", EN).format(now));
+        }
         if (homeTop != null) homeTop.requestLayout();
         applyDayNight();
     }
@@ -3735,6 +3816,14 @@ public class MainActivity extends Activity {
         ccTitle = title == null ? null : main;
         ccArtist = title == null ? null : sub;
         ccPlaying = playing;
+        String ccSrc = forcedSource;
+        if (ccSrc == null && controller != null) {
+            String pk = controller.getPackageName();
+            if ("com.android.bluetooth".equals(pk)) ccSrc = "Bluetooth";
+            else try { ccSrc = String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pk, 0))); } catch (Exception ignored) {}
+        }
+        if (ccSrc == null && btTitle != null) ccSrc = "Bluetooth";
+        ccSource = title == null ? null : ccSrc;
         if (cc != null) cc.music();
         if (navScreen != null) navScreen.music(title == null ? null : main, sub, shown, playing);
         if (floatPanel != null) floatPanel.update(title == null ? null : main, sub, shown, playing);
@@ -3997,7 +4086,8 @@ public class MainActivity extends Activity {
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
             if (seek == null) return false;
             int act = e.getActionMasked();
-            if (act == android.view.MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
+            if (act == android.view.MotionEvent.ACTION_DOWN) { getParent().requestDisallowInterceptTouchEvent(true); Ui.zoom(this, true, 1.07f); }
+            if (act == android.view.MotionEvent.ACTION_UP || act == android.view.MotionEvent.ACTION_CANCEL) Ui.zoom(this, false, 1f);
             float fr = Math.max(0f, Math.min(1f, e.getX() / getWidth()));
             if (act == android.view.MotionEvent.ACTION_DOWN || act == android.view.MotionEvent.ACTION_MOVE) { f = fr; invalidate(); }
             if (act == android.view.MotionEvent.ACTION_UP) seek.to(fr);
