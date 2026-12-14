@@ -29,7 +29,7 @@
   .fit { width: 100%; height: 100%; position: relative; overflow: hidden; border-radius: 14px; background: #000; }
   .screen { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; overflow: hidden; user-select: none; -webkit-user-select: none;
             touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-  .screen canvas { position: absolute; inset: 0; width: 1280px; height: 720px; pointer-events: none; }
+  .screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
   .ui { position: absolute; inset: 0; }
   .status { position: absolute; left: 24px; right: 24px; top: 10px; height: 140px; display: flex; align-items: center; }
@@ -493,7 +493,9 @@
                        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   body.locked .fit { border-radius: 0; background: #000; }
   .unlock { position: fixed; z-index: 60; right: max(8px, env(safe-area-inset-right)); top: 50%; width: 40px; height: 40px; margin-top: -20px; border-radius: 50%; border: 0; display: none;
-            background: rgba(30,30,34,.55); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); cursor: pointer; opacity: .55; touch-action: manipulation; }
+            background: rgba(30,30,34,.6); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); cursor: pointer; opacity: 0; pointer-events: none; touch-action: manipulation;
+            transition: opacity .3s; }
+  .unlock.show { opacity: .8; pointer-events: auto; }
   .unlock svg { width: 20px; height: 20px; }
   body.locked .unlock { display: grid; place-items: center; }
   .rotate { position: fixed; inset: 0; z-index: 70; background: #000; color: #fff; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 30px; font-size: 18px; }
@@ -701,14 +703,33 @@ Songs, lyrics, contacts and places here are made up for the demo, and the apps o
 "use strict";
 // ---------------------------------------------------------------- fit the 1280x720 screen into the page
 const screenEl = document.getElementById("screen"), fit = document.getElementById("fit");
-// the 1280 x 720 screen scaled to fit; when locked on a phone it fills the screen (letterboxed, centred)
+// the screen is 720 tall like the unit. On the page it is 1280 wide (16:9). Locked on a phone it takes the phone's own shape:
+// a wider phone gets a wider screen (up to 1700), and the layout stretches to fill it, so nothing is cut and no black bars are left
+let W = 1280, locked = false;
+const H = 720;
 function scale() {
-  const w = fit.clientWidth, h = fit.clientHeight, s = Math.min(w / 1280, h / 720);
-  screenEl.style.transform = `translate(${(w - 1280 * s) / 2}px, ${(h - 720 * s) / 2}px) scale(${s})`;
+  const w = fit.clientWidth, h = fit.clientHeight;
+  if (!w || !h) return;
+  const want = locked ? Math.round(Math.max(1280, Math.min(1700, 720 * w / h))) : 1280;
+  if (want !== W) setScreenWidth(want);
+  const s = Math.min(w / W, h / H);
+  screenEl.style.transform = `translate(${(w - W * s) / 2}px, ${(h - H * s) / 2}px) scale(${s})`;
 }
-addEventListener("resize", scale); addEventListener("orientationchange", () => setTimeout(scale, 250)); scale();
+// everything drawn at the screen's size follows a new width: the sky and rain layers, the wallpaper, the song's background
+function setScreenWidth(n) {
+  W = n; screenEl.style.width = n + "px";
+  ["sky", "front", "stbyCv"].forEach(id => { const c = document.getElementById(id); if (c) c.width = n; });
+  if (typeof wall === "undefined") return;
+  wall.width = n; paintWall(); bgSnap.width = n;
+  if (typeof SONGS !== "undefined") songWall = artWall(document.getElementById("art2"));
+  bgTarget = typeof playing !== "undefined" && playing && songWall ? songWall : wall; bgFrom = null; bgT = 1;
+  resetParticles();
+  if (typeof drawMap === "function") drawMap();
+}
+addEventListener("resize", scale); addEventListener("orientationchange", () => setTimeout(scale, 250));
+if (window.ResizeObserver) new ResizeObserver(() => scale()).observe(fit);
+scale();
 // Full screen & lock: the page can't scroll or zoom, only the car's screen shows, turned to landscape where the phone allows it
-let locked = false;
 const fsEl = document.documentElement;
 async function lockView(on) {
   locked = on;
@@ -723,8 +744,13 @@ async function lockView(on) {
   }
   setTimeout(scale, 60); setTimeout(scale, 400);
 }
-document.getElementById("lockBtn").onclick = () => lockView(true);
-document.getElementById("unlockBtn").onclick = () => lockView(false);
+// the unlock button keeps out of the way: it shows for a few seconds after locking, then hides; touch the right edge to bring it back
+const unlockBtn = document.getElementById("unlockBtn");
+let unlockT = 0;
+function showUnlock() { unlockBtn.classList.add("show"); clearTimeout(unlockT); unlockT = setTimeout(() => unlockBtn.classList.remove("show"), 3500); }
+document.addEventListener("pointerdown", e => { if (locked && e.clientX > innerWidth - 56) showUnlock(); }, true);
+document.getElementById("lockBtn").onclick = () => { lockView(true); showUnlock(); setTimeout(() => toast("Touch the right edge to unlock"), 600); };
+unlockBtn.onclick = () => { unlockBtn.classList.remove("show"); lockView(false); };
 document.getElementById("rotateExit").onclick = () => lockView(false);
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && locked) lockView(false); });
 // while locked nothing on the page moves: no pull-to-refresh, no scroll, no pinch or double-tap zoom
@@ -735,7 +761,6 @@ document.addEventListener("gesturestart", stopMove, { passive: false });
 // on a phone the button is the first thing you see
 if (matchMedia("(pointer: coarse)").matches) document.getElementById("lockBtn").style.fontSize = "17px";
 
-const W = 1280, H = 720;
 const sky = document.getElementById("sky").getContext("2d");
 const front = document.getElementById("front").getContext("2d");
 let night = false, level = 0.7;
@@ -862,12 +887,13 @@ function setNight(n) {
 
 // wallpaper: a soft mesh of colour, the same family as the app's built-in ones
 const wall = document.createElement("canvas"); wall.width = W; wall.height = H;
-(function paintWall() {
+function paintWall() {
   const g = wall.getContext("2d");
   const lin = g.createLinearGradient(0, 0, 0, H); lin.addColorStop(0, "#1a0e24"); lin.addColorStop(1, "#0b0d1f"); g.fillStyle = lin; g.fillRect(0, 0, W, H);
   [[220, 90, 520, "rgba(242,169,59,.75)"], [1050, 160, 460, "rgba(194,24,91,.7)"], [760, 660, 540, "rgba(122,46,126,.8)"], [120, 640, 420, "rgba(58,28,110,.9)"]].forEach(([x, y, r, c]) => {
-    const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, c); rg.addColorStop(1, c.replace(/[\d.]+\)$/, "0)")); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
-})();
+    const rg = g.createRadialGradient(x * W / 1280, y, 0, x * W / 1280, y, r); rg.addColorStop(0, c); rg.addColorStop(1, c.replace(/[\d.]+\)$/, "0)")); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
+}
+paintWall();
 
 // while a song plays, the whole background fades to its cover's colours (as Ui.artBackground does on the unit):
 // the cover shrunk to a few pixels (a very wide, smooth blur), more saturated and brighter, darker towards the bottom
@@ -1010,9 +1036,9 @@ function frame(now) {
       for (let i = 0; i < 90; i++) { const x = (i * 137.5) % W, y = (i * 59.3) % 420, tw = 0.5 + 0.5 * Math.sin(now / 600 + i); sky.fillStyle = `rgba(255,255,255,${0.25 + 0.6 * tw})`; sky.fillRect(x, y, 2, 2); }
       const [mx, my] = moonAt(); drawMoon(sky, mx, my, 34, 1);
     } else {
-      const sg = sky.createRadialGradient(1100, 60, 20, 1100, 60, 520); sg.addColorStop(0, "rgba(255,236,170,.85)"); sg.addColorStop(0.25, "rgba(255,190,90,.35)"); sg.addColorStop(1, "rgba(255,190,90,0)");
+      const sg = sky.createRadialGradient(W - 180, 60, 20, W - 180, 60, 520); sg.addColorStop(0, "rgba(255,236,170,.85)"); sg.addColorStop(0.25, "rgba(255,190,90,.35)"); sg.addColorStop(1, "rgba(255,190,90,0)");
       sky.fillStyle = sg; sky.fillRect(0, 0, W, H);
-      sky.save(); sky.translate(1100, 60); sky.rotate(now / 9000);
+      sky.save(); sky.translate(W - 180, 60); sky.rotate(now / 9000);
       for (let i = 0; i < 12; i++) { sky.rotate(Math.PI / 6); const rg = sky.createLinearGradient(0, 0, 420, 0); rg.addColorStop(0, "rgba(255,240,200,.18)"); rg.addColorStop(1, "rgba(255,240,200,0)"); sky.fillStyle = rg; sky.beginPath(); sky.moveTo(0, -10); sky.lineTo(420, -40); sky.lineTo(420, 40); sky.lineTo(0, 10); sky.fill(); }
       sky.restore();
     }
@@ -1240,7 +1266,7 @@ document.addEventListener("pointerdown", e => {
     if (!it) { tip.style.opacity = 0; return; }
     const d = DOCK.find(q => q && q[0] === it.dataset.k); tip.textContent = typeof d[1] === "function" ? d[1]() : d[1];
     const dr = dk.getBoundingClientRect(), ir = it.getBoundingClientRect(), k = K();
-    tip.style.left = Math.max(0, Math.min(1280 - tip.offsetWidth, (ir.left + ir.width / 2 - dr.left) / k - tip.offsetWidth / 2)) + "px";
+    tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, (ir.left + ir.width / 2 - dr.left) / k - tip.offsetWidth / 2)) + "px";
     tip.style.top = (14 - 90 * 0.42 - tip.offsetHeight - 14 + 0) + "px"; tip.style.opacity = 1;
   };
   mag(e);
@@ -1265,9 +1291,9 @@ function showPage(id, dir) {
   const from = $(page), to = $(id); page = id;
   closePop();
   if (dir) {           // iOS-style page slide (MainActivity.slide)
-    to.classList.add("on"); to.style.transition = "none"; to.style.transform = `translateX(${dir * 1280}px)`;
+    to.classList.add("on"); to.style.transition = "none"; to.style.transform = `translateX(${dir * W}px)`;
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      [from, to].forEach(p => p.classList.add("slide")); to.style.transition = ""; to.style.transform = "none"; from.style.transform = `translateX(${-dir * 1280 * 0.22}px)`; }));
+      [from, to].forEach(p => p.classList.add("slide")); to.style.transition = ""; to.style.transform = "none"; from.style.transform = `translateX(${-dir * W * 0.22}px)`; }));
     setTimeout(() => { from.classList.remove("on", "slide"); to.classList.remove("slide"); from.style.transform = ""; }, 300);
   } else { from.classList.remove("on"); to.classList.add("on"); to.style.transform = ""; }
   if (id === "music") { lastLine = -1; }
@@ -1328,7 +1354,7 @@ function openPop(brightness, el) {
   if (popBright === brightness) { closePop(); return; }
   popBright = brightness;
   const r = el.getBoundingClientRect(), sr = screenEl.getBoundingClientRect(), x = (r.left + r.width / 2 - sr.left) / K();
-  pop.style.left = Math.max(12, Math.min(1280 - 124, x - 56)) + "px";
+  pop.style.left = Math.max(12, Math.min(W - 124, x - 56)) + "px";
   popCap.innerHTML = '<div class="lv"></div>' + gsv(brightness ? "sun" : "speaker", brightness ? "#ffc21a" : "#0a84ff");
   $("popName").textContent = brightness ? "Brightness" : "Volume";
   if (brightness) setBright(bright); else syncVol();
@@ -1352,9 +1378,9 @@ let stbyOn = false;
 function drawStandBy() {
   if (!stbyOn) return;
   const d = new Date(); let h = d.getHours(); h = h % 12 || 12; const t = `${h}:${String(d.getMinutes()).padStart(2, "0")}`;
-  sg.clearRect(0, 0, 1280, 720);
-  let fs = 720 * 0.8; sg.font = `600 ${fs}px "InterDisplay", Inter, sans-serif`; const w = sg.measureText(t).width; if (w > 1280 * 0.92) { fs *= 1280 * 0.92 / w; sg.font = `600 ${fs}px "InterDisplay", Inter, sans-serif`; }
-  const base = 720 * 0.9, tw = sg.measureText(t).width, x = (1280 - tw) / 2, cap = fs * 0.727;
+  sg.clearRect(0, 0, W, 720);
+  let fs = 720 * 0.8; sg.font = `600 ${fs}px "InterDisplay", Inter, sans-serif`; const w = sg.measureText(t).width; if (w > W * 0.92) { fs *= W * 0.92 / w; sg.font = `600 ${fs}px "InterDisplay", Inter, sans-serif`; }
+  const base = 720 * 0.9, tw = sg.measureText(t).width, x = (W - tw) / 2, cap = fs * 0.727;
   const gr = sg.createLinearGradient(0, base - cap, 0, base); gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, "#c9c9cf"); sg.fillStyle = gr; sg.fillText(t, x, base);
   sg.font = `500 ${720 * 0.068}px Inter, sans-serif`; sg.fillStyle = "rgba(235,235,240,.9)";
   sg.fillText(d.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" }) + "   " + $("temp").textContent, x + 7, Math.max(86, base - cap - 36));
@@ -1496,6 +1522,8 @@ const roads = (() => { const r = []; let s = 7; const rnd = () => (s = (s * 9301
   for (let i = 0; i < 26; i++) { const p = [[rnd() * 900 - 100, rnd() * 600 - 60]]; let a = rnd() * 6.28; for (let k = 0; k < 9; k++) { a += (rnd() - 0.5) * 0.9; const q = p[p.length - 1]; p.push([q[0] + Math.cos(a) * 60, q[1] + Math.sin(a) * 60]); } r.push([p, i < 5 ? 9 : i < 12 ? 6 : 3.5]); }
   return r; })();
 function drawMap() {
+  const box = mapCv.parentNode;
+  if (box.clientWidth && (mapCv.width !== box.clientWidth || mapCv.height !== box.clientHeight)) { mapCv.width = box.clientWidth; mapCv.height = box.clientHeight; }
   const w = mapCv.width, h = mapCv.height, nightMap = night || darkMode, t = performance.now() / 1000;
   mg.fillStyle = nightMap ? "#1d2027" : "#ece8df"; mg.fillRect(0, 0, w, h);
   mg.fillStyle = nightMap ? "#1f3326" : "#cfe6c4"; [[120, 330, 90], [560, 90, 70], [640, 380, 60]].forEach(([x, y, r]) => { mg.beginPath(); mg.ellipse(x, y, r * 1.4, r, 0.4, 0, 7); mg.fill(); });

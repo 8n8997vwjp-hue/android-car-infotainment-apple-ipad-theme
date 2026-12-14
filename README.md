@@ -11,7 +11,7 @@ It feels like a premium car's infotainment system. It's one APK, with no subscri
 
 ### [▶ Try the interactive demo](https://sunay08.github.io/android-car-infotainment-apple-ipad-theme/)
 
-The same screens as the app, right in your browser: Home, Navigation, Music with lyrics and Up Next, Phone, the Dock (Dark Mode, Screensaver, Brightness, Volume, Equalizer, Apps), Wi-Fi and Bluetooth, and Control Center. On a phone, tap **Full screen & lock (landscape)** and turn the phone sideways: the car screen fills it, nothing scrolls, and you can touch everything as on the unit.
+The same screens as the app, right in your browser: Home, Navigation, Music with lyrics and Up Next, Phone, the Dock (Dark Mode, Screensaver, Brightness, Volume, Equalizer, Apps), Wi-Fi and Bluetooth, and Control Center. On a phone, tap **Full screen & lock (landscape)** and turn the phone sideways: the car screen fills the whole phone (the layout widens to the phone's shape, nothing is cut), nothing scrolls, and you can touch everything as on the unit. Touch the right edge to unlock.
 
 ![Apple iPad Theme demo](docs/screens/demo.gif)
 
