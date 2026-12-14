@@ -200,74 +200,437 @@
   .note { width: min(1280px, 100%); color: #7c7c86; font-size: 13px; line-height: 1.55; text-align: center; }
   .note a { color: #8ab4ff; }
   @media (max-width: 860px) { .panel { grid-template-columns: 1fr; } }
+
+  /* ================= the app's own screens (MainActivity, Dock, NavScreen, PhoneScreen, ConnectSheet, EqSheet, AppLibrary) ================= */
+  .screen { --card: rgba(255,255,255,.18); --edge: rgba(255,255,255,.26); --edgeTop: rgba(255,255,255,.42); }
+  .screen.dark { --card: rgba(28,28,30,.55); --edge: rgba(255,255,255,.12); --edgeTop: rgba(255,255,255,.2); }
+  .glass { background: var(--card); border: 1px solid var(--edge); box-shadow: inset 0 1px 0 var(--edgeTop), 0 14px 30px rgba(0,0,0,.22);
+           backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); }
+  .screen.dark .tile, .screen.dark .bpill { background: rgba(28,28,30,.55); border-color: rgba(255,255,255,.12); }
+  .page { position: absolute; inset: 0; display: none; flex-direction: column; }
+  .page.on { display: flex; }
+  .page.slide { transition: transform .28s cubic-bezier(.2,.7,.3,1); }
+  .press { transition: transform .32s cubic-bezier(.34,1.7,.5,1); cursor: pointer; }
+  .press:active { transform: scale(1.14); transition: transform .13s cubic-bezier(0,0,.2,1); }
+  .dim { color: rgba(255,255,255,.7); }
+
+  /* status bar on the other pages (MainActivity.statusBar: time 28, date 22, Bluetooth and Wi-Fi on the right) */
+  .sbar { height: 64px; flex: none; display: flex; align-items: center; padding: 0 44px 0 52px; }
+  .sbar .t { font-size: 28px; font-weight: 500; min-width: 128px; }
+  .sbar .d { font-size: 22px; margin-left: 24px; }
+  .sbar .sp { flex: 1; }
+  .sbar svg { width: 26px; height: 26px; margin-left: 22px; }
+
+  /* home: the 8 big icons (112) and the music card (390 wide) */
+  .hbody { flex: 1; min-height: 0; display: flex; padding: 6px 28px 14px; }
+  .hgrid { flex: 1; margin-right: 24px; display: flex; flex-direction: column; justify-content: center; }
+  .hgrid .r { display: flex; }
+  .hgrid .r + .r { margin-top: 28px; }
+  .app { flex: 1; display: flex; flex-direction: column; align-items: center; font-size: 19px; font-weight: 500; text-shadow: 0 1px 6px rgba(0,0,0,.45); cursor: pointer; }
+  .app i { width: 112px; height: 112px; display: block; filter: drop-shadow(0 8px 12px rgba(0,0,0,.35)); transition: transform .32s cubic-bezier(.34,1.7,.5,1); }
+  .app:active i { transform: scale(1.12); transition: transform .13s cubic-bezier(0,0,.2,1); }
+  .app span { margin-top: 10px; }
+  .rcol { width: 390px; flex: none; display: flex; flex-direction: column; }
+  .mcard { flex: 1; min-height: 0; margin: 14px 0 6px; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; }
+  .mtop { display: flex; align-items: center; cursor: pointer; }
+  .mtop canvas { position: static; width: 100px; height: 100px; border-radius: 16px; flex: none; pointer-events: auto; }
+  .mtop .tx { margin-left: 18px; min-width: 0; flex: 1; }
+  .mtop b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 22px; font-weight: 500; line-height: 1.2; }
+  .mtop span { display: block; margin-top: 6px; font-size: 17px; color: rgba(255,255,255,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mid { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 14px; }
+  .un { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: rgba(255,255,255,.7); }
+  .q1 { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; mask-image: linear-gradient(#000 80%, transparent); -webkit-mask-image: linear-gradient(#000 80%, transparent); }
+  .q1::-webkit-scrollbar { display: none; }
+  .qr { display: flex; align-items: center; padding: 6px 0; cursor: pointer; }
+  .qr img { width: 44px; height: 44px; border-radius: 8px; flex: none; }
+  .qr .tx { margin-left: 12px; min-width: 0; }
+  .qr b { display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qr span { display: block; font-size: 13px; color: rgba(255,255,255,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* the song's line: a 5px bar in a 21px strip you can grab; grows while dragged (ProgressLine) */
+  .seek { height: 21px; padding: 8px 0; flex: none; touch-action: none; cursor: pointer; transition: transform .32s cubic-bezier(.34,1.7,.5,1); }
+  .seek .trk { height: 100%; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; }
+  .seek .trk div { height: 100%; width: 0; background: #fff; border-radius: 3px; min-width: 5px; }
+  .seek.drag { transform: scale(1.07); transition: transform .13s cubic-bezier(0,0,.2,1); }
+  .times { display: flex; justify-content: space-between; font-size: 13px; color: rgba(255,255,255,.7); }
+  .ctr { display: flex; align-items: center; height: 56px; margin: 8px 0 4px; flex: none; }
+  .ctr > * { flex: 1; display: grid; place-items: center; }
+  .ctr button, .pbtn { background: none; border: 0; padding: 0; cursor: pointer; display: grid; place-items: center; transition: transform .32s cubic-bezier(.34,1.7,.5,1); }
+  .ctr button:active, .pbtn:active { transform: scale(1.18); transition: transform .13s cubic-bezier(0,0,.2,1); }
+  .ctr .disc { width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,.95); }
+  /* the volume line: small speaker, line, big speaker on a glass pill (MusicUi.VolumeSlider, horizontal) */
+  .vpill { flex: none; height: 44px; margin-top: 6px; border-radius: 22px; padding: 0 10px; display: flex; align-items: center; }
+  .vline { flex: 1; height: 30px; display: flex; align-items: center; touch-action: none; cursor: ew-resize; transition: transform .32s cubic-bezier(.34,1.7,.5,1); }
+  .vline svg { flex: none; opacity: .6; }
+  .vline .s1 { width: 15px; height: 15px; margin: 0 10px 0 4px; } .vline .s2 { width: 22px; height: 22px; margin: 0 2px 0 10px; }
+  .vline .trk { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; transition: height .12s; }
+  .vline .trk div { height: 100%; background: rgba(255,255,255,.85); border-radius: 3px; }
+  .vline.drag { transform: scale(1.1); transition: transform .13s cubic-bezier(0,0,.2,1); }
+  .vline.drag .trk { height: 9px; } .vline.drag .trk div { background: #fff; }
+  .dots { height: 12px; flex: none; display: flex; justify-content: center; align-items: center; gap: 9px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.4); }
+  .dots i.on { background: rgba(255,255,255,.95); }
+
+  /* the Dock (Dock.java): one glass pill, 90px iOS tiles, the one under the finger swells 42% with its name above */
+  .dk { height: 130px; flex: none; margin-bottom: 8px; position: relative; touch-action: none; }
+  .dk .shelf { position: absolute; left: 10px; right: 10px; bottom: 0; height: 116px; border-radius: 40px; padding: 8px 20px 2px; display: flex; align-items: flex-end; }
+  .screen.dark .dk .shelf { background: rgba(0,0,0,.11); }
+  .dk .di { flex: 1; height: 106px; position: relative; transform-origin: 50% 92px; transition: transform .167s cubic-bezier(0,0,.2,1); cursor: pointer; }
+  .dk .di i { position: absolute; left: 50%; top: 2px; width: 90px; height: 90px; margin-left: -45px; filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
+  .dk .di.on::after { content: ""; position: absolute; left: 50%; top: 96px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: rgba(255,255,255,.9); }
+  .dk .sep { width: 1px; height: 82px; margin: 0 10px 16px; background: rgba(255,255,255,.3); flex: none; }
+  .dk .tip { position: absolute; top: -34px; padding: 4px 12px 5px; border-radius: 10px; font-size: 16px; font-weight: 500; white-space: nowrap; pointer-events: none;
+             background: rgba(44,44,46,.6); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); opacity: 0; transition: opacity .12s; }
+
+  /* Now Playing (buildMusicScreen): the cover's colours moving behind, cover | lyrics | Up Next, then title, line, controls with the volume pill */
+  #music { background: #2a0f22; overflow: hidden; z-index: 0; }
+  #music canvas.mesh { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+  .mbody { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 28px 6px 20px; }
+  .mhead { height: 54px; display: flex; align-items: center; flex: none; }
+  .mhead .left { width: 250px; height: 54px; position: relative; flex: none; }
+  .gbtn { height: 54px; border-radius: 27px; display: grid; place-items: center; font-size: 18px; font-weight: 500; }
+  .src { flex: 1; display: flex; justify-content: center; align-items: center; font-size: 16px; font-weight: 500; color: rgba(255,255,255,.7); }
+  .src .open { font-size: 15px; cursor: pointer; white-space: pre; }
+  .eqb { width: 18px; height: 16px; display: flex; gap: 2px; align-items: flex-end; margin-right: 10px; }
+  .eqb s { flex: 1; background: rgba(255,255,255,.75); border-radius: 1px; height: 35%; animation: wv .6s ease-in-out infinite alternate; }
+  .eqb s:nth-child(2) { animation-delay: -.2s; } .eqb s:nth-child(3) { animation-delay: -.4s; } .eqb s:nth-child(4) { animation-delay: -.1s; }
+  .eqb.off s { animation: none; height: 25%; }
+  .vsw { width: 150px; height: 54px; border-radius: 27px; padding: 5px; display: flex; flex: none; }
+  .vsw i { flex: 1; border-radius: 22px; display: grid; place-items: center; cursor: pointer; }
+  .vsw i.on { background: rgba(255,255,255,.35); }
+  .vsw svg { width: 24px; height: 24px; }
+  .stage { flex: 1; min-height: 0; display: flex; align-items: center; padding: 6px 4px 6px 24px; }
+  .stage canvas.cover { position: static; height: 100%; width: auto; aspect-ratio: 1; border-radius: 18px; box-shadow: 0 22px 44px rgba(0,0,0,.45); pointer-events: auto; cursor: pointer;
+                        transform-origin: 0 50%; transition: transform .34s cubic-bezier(.2,.8,.3,1); flex: none; }
+  .lyr { flex: 1; min-width: 0; height: 100%; position: relative; overflow: hidden; padding: 0 14px 0 30px;
+         mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); transition: opacity .2s; }
+  .lines { position: absolute; left: 30px; right: 14px; top: 0; transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+  .line { font-size: 31px; font-weight: 700; line-height: 1.22; margin: 0 0 22px; color: rgba(255,255,255,.32); transition: color .4s, transform .4s; transform-origin: left center; cursor: pointer; }
+  .line.now { color: #fff; transform: scale(1.02); }
+  .line.past { color: rgba(255,255,255,.42); }
+  .upn { width: 430px; height: 100%; flex: none; border-radius: 28px; padding: 10px; display: flex; flex-direction: column; transition: width .34s cubic-bezier(.2,.8,.3,1); }
+  .upn .hr { display: flex; align-items: center; padding: 4px 4px 0 8px; }
+  .upn .hr b { flex: 1; font-size: 17px; font-weight: 700; }
+  .upn .see { height: 44px; padding: 0 20px; border-radius: 22px; display: grid; place-items: center; font-size: 16px; font-weight: 600; background: rgba(255,255,255,.2); cursor: pointer; }
+  .upn .from { font-size: 14px; color: rgba(255,255,255,.7); padding: 0 8px; }
+  .q2 { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; margin-top: 6px; padding: 0 8px; display: grid; grid-template-columns: 1fr; column-gap: 22px; align-content: start;
+        mask-image: linear-gradient(#000 85%, transparent); -webkit-mask-image: linear-gradient(#000 85%, transparent); }
+  .q2::-webkit-scrollbar { display: none; }
+  .q2 .qr { padding: 3px 0; } .q2 .qr img { width: 34px; height: 34px; } .q2 .qr b { font-size: 15px; } .q2 .qr span { font-size: 12px; }
+  .stage.big .lyr { opacity: 0; } .stage.big .cover { transform: scale(.84); } .stage.big .upn { width: 640px; margin-left: -70px; } .stage.big .q2 { grid-template-columns: 1fr 1fr; }
+  .stage.lyrOnly .upn { display: none; } .stage.lyrOnly .lyr { padding-left: 36px; }
+  .mt { text-align: center; font-size: 22px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+  .ma { text-align: center; font-size: 15px; color: rgba(255,255,255,.7); flex: none; }
+  .mtl { padding: 0 90px; flex: none; }
+  .mtl .seek { height: 24px; padding: 6px 0 4px; }
+  .mctr { display: flex; align-items: center; margin: 4px 12px 4px 20px; flex: none; }
+  .mctr .vp { width: 340px; height: 60px; border-radius: 30px; padding: 0 14px; display: flex; align-items: center; flex: none; }
+  .mctr .vp .vline { height: 36px; }
+  .mctr .sp { flex: 1; }
+
+  /* Navigation (NavScreen): the map big on the left, the next turn (CarPlay green) and music on the right */
+  .nbody { flex: 1; min-height: 0; display: flex; padding: 4px 28px 14px; }
+  .mapbox { flex: 1.45; border-radius: 28px; overflow: hidden; position: relative; }
+  .mapbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: auto; }
+  .ntop { position: absolute; left: 14px; right: 14px; top: 14px; display: flex; align-items: center; gap: 10px; }
+  .sum { flex: 1; display: none; align-items: center; padding: 10px 10px 10px 18px; border-radius: 20px; background: rgba(28,28,30,.9); cursor: pointer; }
+  .sum b { display: block; font-size: 20px; font-weight: 600; } .sum span { font-size: 15px; color: rgba(255,255,255,.7); }
+  .spill { border-radius: 20px; background: rgba(28,28,30,.9); padding: 10px 18px; font-size: 16px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .where { font-size: 18px; padding: 14px 22px; margin-left: auto; }
+  .end { color: #fff; background: #ff3b30; }
+  .nbot { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; align-items: center; }
+  .spd2 { border-radius: 20px; background: rgba(28,28,30,.9); padding: 6px 16px; display: flex; align-items: baseline; }
+  .spd2 b { font-family: "InterDisplay", var(--ui); font-size: 34px; font-weight: 600; } .spd2 span { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.7); }
+  .nright { flex: 1; margin-left: 18px; display: flex; flex-direction: column; min-width: 0; }
+  .turn { flex: 1; border-radius: 28px; padding: 20px 24px; display: flex; flex-direction: column; }
+  .turn.go { background: linear-gradient(#2e8b57, #1b5e3a); border: 0; }
+  .turn .idle { margin: auto; text-align: center; } .turn .idle b { font-size: 26px; font-weight: 600; } .turn .idle p { margin: 8px 0 0; font-size: 16px; color: rgba(255,255,255,.7); line-height: 1.35; }
+  .turn .guide { display: none; flex: 1; flex-direction: column; }
+  .turn.go .idle { display: none; } .turn.go .guide { display: flex; }
+  .guide .row { flex: 1; display: flex; align-items: center; }
+  .guide svg { width: 118px; height: 118px; flex: none; }
+  .guide .dist { margin-left: 18px; font-family: "InterDisplay", var(--ui); font-size: 52px; font-weight: 600; }
+  .guide .road { font-size: 24px; font-weight: 600; }
+  .nmus { margin-top: 14px; border-radius: 28px; padding: 16px; display: flex; align-items: center; }
+  .nmus canvas { position: static; width: 64px; height: 64px; border-radius: 10px; pointer-events: auto; cursor: pointer; }
+  .nmus .tx { flex: 1; min-width: 0; margin-left: 14px; } .nmus b { display: block; font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .nmus span { font-size: 14px; color: rgba(255,255,255,.7); }
+  .rg { width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.16); }
+  .rg.play { width: 58px; height: 58px; margin: 0 8px; background: rgba(255,255,255,.95); }
+
+  /* Phone (PhoneScreen): Recents / Contacts on the left, keypad on the right */
+  #phone { background: rgba(0,0,0,.55); }
+  #phone .sbar { height: 76px; }
+  .pbody { flex: 1; min-height: 0; display: flex; padding: 0 28px 14px; }
+  .plist { flex: 1; border-radius: 28px; padding: 18px; display: flex; flex-direction: column; min-width: 0; }
+  .phead { display: flex; align-items: center; }
+  .seg { display: flex; padding: 4px; border-radius: 22px; background: rgba(255,255,255,.12); }
+  .seg i { width: 150px; height: 40px; border-radius: 18px; display: grid; place-items: center; font-style: normal; font-size: 17px; font-weight: 500; cursor: pointer; }
+  .seg i.on { background: rgba(255,255,255,.25); }
+  .pstat { margin-left: auto; font-size: 16px; color: #30d158; }
+  .psearch { height: 46px; margin-top: 14px; border-radius: 22px; background: rgba(255,255,255,.1); display: none; align-items: center; padding: 0 16px; gap: 10px; font-size: 18px; color: rgba(255,255,255,.6); }
+  .prows { flex: 1; min-height: 0; overflow-y: auto; margin-top: 8px; scrollbar-width: none; }
+  .prow { display: flex; align-items: center; padding: 10px 10px 10px 6px; border-radius: 14px; cursor: pointer; }
+  .prow:active { background: rgba(255,255,255,.12); }
+  .av { width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(#9a9aa2, #6c6c74); display: grid; place-items: center; font-size: 20px; font-weight: 500; flex: none; }
+  .prow .tx { flex: 1; margin-left: 16px; } .prow b { display: block; font-size: 20px; font-weight: 500; } .prow span { display: block; font-size: 15px; color: rgba(255,255,255,.7); margin-top: 4px; }
+  .prow .miss b { color: #ff453a; }
+  .prow svg { width: 26px; height: 26px; }
+  .pad { width: 430px; flex: none; margin-left: 18px; border-radius: 28px; padding: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .num { height: 44px; width: 100%; display: flex; align-items: center; }
+  .num b { flex: 1; text-align: center; font-size: 34px; font-weight: 300; white-space: nowrap; overflow: hidden; direction: rtl; }
+  .num i { width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+  .keys { display: grid; grid-template-columns: repeat(3, 70px); column-gap: 26px; row-gap: 8px; margin-top: 4px; }
+  .key { width: 70px; height: 70px; border-radius: 50%; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.2); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+         transition: transform .32s cubic-bezier(.34,1.7,.5,1), background .15s; }
+  .key:active { transform: scale(1.14); background: rgba(255,255,255,.4); transition: transform .13s; }
+  .key b { font-size: 28px; font-weight: 400; line-height: 1; } .key span { font-size: 11px; font-weight: 500; letter-spacing: .15em; color: rgba(255,255,255,.7); height: 13px; }
+  .callb { width: 62px; height: 62px; border-radius: 50%; background: #30d158; display: grid; place-items: center; margin-top: 10px; }
+
+  /* Apps (AppLibrary): 6 x 4 big icons, the Search capsule under them */
+  .abody { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 10px 60px 0; }
+  .agrid { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(3, 1fr); align-items: center; }
+  .agrid .app i { width: 96px; height: 96px; } .agrid .app { font-size: 17px; } .agrid .app span { margin-top: 8px; }
+  .asearch { align-self: center; height: 40px; padding: 0 22px; border-radius: 20px; margin: 6px 0 10px; display: flex; align-items: center; gap: 8px; font-size: 17px; }
+
+  /* sheets: Wi-Fi / Bluetooth (ConnectSheet), Equalizer (EqSheet), Where to? */
+  .ov { position: absolute; inset: 0; z-index: 7; background: rgba(0,0,0,.65); display: none; place-items: center; opacity: 0; transition: opacity .2s; }
+  .ov.on { opacity: 1; } .ov.show { display: grid; }
+  .sheet { background: rgba(28,28,30,.96); border-radius: 30px; padding: 16px 22px 18px; display: flex; flex-direction: column; transform: translateY(40px); transition: transform .26s cubic-bezier(.2,.8,.3,1); box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+  .ov.on .sheet { transform: none; }
+  .shead { display: flex; align-items: center; gap: 4px; }
+  .seg2 { display: flex; padding: 3px; border-radius: 21px; background: rgba(255,255,255,.2); }
+  .seg2 i { width: 190px; height: 52px; border-radius: 18px; display: grid; place-items: center; font-style: normal; font-size: 19px; font-weight: 600; cursor: pointer; }
+  .seg2 i.on { background: rgba(99,99,102,.5); }
+  .blue { color: #0a84ff; } .lnk { font-size: 18px; font-weight: 500; padding: 14px 16px; cursor: pointer; }
+  .done { min-width: 96px; height: 52px; border-radius: 16px; background: rgba(255,255,255,.2); display: grid; place-items: center; font-size: 20px; font-weight: 600; color: #0a84ff; cursor: pointer; }
+  .cbody { flex: 1; min-height: 0; display: flex; padding-top: 14px; }
+  .hero { width: 380px; flex: none; border-radius: 24px; background: #2c2c2e; padding: 22px; align-self: flex-start; }
+  .htop { display: flex; align-items: center; cursor: pointer; }
+  .hico { width: 72px; height: 72px; border-radius: 36px; display: grid; place-items: center; flex: none; }
+  .hico svg { width: 40px; height: 40px; }
+  .htop .tx { flex: 1; padding: 0 8px 0 16px; } .htop b { display: block; font-size: 26px; font-weight: 700; } .htop span { display: block; padding-top: 4px; font-size: 17px; font-weight: 500; color: rgba(235,235,245,.6); }
+  .htop span.ok { color: #30d158; }
+  .sw { width: 64px; height: 38px; border-radius: 19px; background: #39393d; position: relative; flex: none; transition: background .2s; }
+  .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 32px; height: 32px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 2px 4px rgba(0,0,0,.3); }
+  .sw.on { background: #34c759; } .sw.on::after { transform: translateX(26px); }
+  .ccard { margin-top: 20px; border-radius: 18px; background: #3a3a3c; padding: 16px 16px 14px; }
+  .ccard .r { display: flex; align-items: center; } .ccard .gi { width: 44px; height: 44px; border-radius: 22px; background: #0a84ff; display: grid; place-items: center; margin-right: 14px; }
+  .ccard .gi svg { width: 24px; height: 24px; }
+  .ccard b { display: block; font-size: 23px; font-weight: 600; } .ccard span { display: block; padding-top: 4px; font-size: 16px; font-weight: 500; color: #30d158; }
+  .ccard .btns { display: flex; gap: 12px; padding-top: 14px; }
+  .ccard .btns i { flex: 1; height: 56px; border-radius: 12px; background: #48484a; display: grid; place-items: center; font-style: normal; font-size: 18px; font-weight: 600; cursor: pointer; }
+  .note2 { padding: 22px 2px 0; font-size: 17px; color: rgba(235,235,245,.6); line-height: 1.4; }
+  .clist { flex: 1; margin-left: 18px; overflow-y: auto; scrollbar-width: none; }
+  .ghd { padding: 22px 18px 0; font-size: 16px; font-weight: 500; letter-spacing: .04em; color: rgba(235,235,245,.6); display: flex; align-items: center; gap: 10px; }
+  .ghd:first-child { padding-top: 4px; }
+  .grp { margin-top: 8px; border-radius: 16px; background: #2c2c2e; overflow: hidden; }
+  .crow { display: flex; align-items: center; padding: 14px 18px; min-height: 72px; cursor: pointer; }
+  .crow + .crow { border-top: 1px solid rgba(84,84,88,.5); }
+  .crow:active { background: #3a3a3c; }
+  .crow .gi { width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; margin-right: 16px; flex: none; }
+  .crow .gi svg { width: 26px; height: 26px; }
+  .crow .tx { flex: 1; } .crow b { display: block; font-size: 22px; font-weight: 500; } .crow span { display: block; font-size: 16px; color: rgba(235,235,245,.6); margin-top: 2px; }
+  .crow .ck { color: #0a84ff; font-size: 20px; font-weight: 600; }
+  .bars { display: flex; align-items: flex-end; gap: 3px; height: 22px; margin-left: 12px; }
+  .bars i { width: 5px; border-radius: 2px; background: #fff; } .bars i.o { background: rgba(255,255,255,.25); }
+  .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(235,235,245,.3); border-top-color: rgba(235,235,245,.9); animation: rot .8s linear infinite; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+
+  .eqsheet { width: 1040px; height: 610px; }
+  .eqh { display: flex; align-items: center; }
+  .eqh .gi { width: 48px; height: 48px; border-radius: 24px; background: #ff375f; display: grid; place-items: center; }
+  .eqh .tx { margin-left: 14px; } .eqh b { display: block; font-size: 24px; font-weight: 700; } .eqh span { font-size: 14px; color: rgba(235,235,245,.6); font-weight: 500; }
+  .eqh .sp { flex: 1; }
+  .chips2 { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 16px 0 6px; flex: none; }
+  .chips2::-webkit-scrollbar { display: none; }
+  .chips2 i { flex: none; height: 42px; padding: 0 18px; border-radius: 21px; background: #3a3a3c; display: grid; place-items: center; font-style: normal; font-size: 16px; font-weight: 500; cursor: pointer; }
+  .chips2 i.on { background: #f2f2f7; color: #1c1c1e; font-weight: 600; }
+  .eqg { flex: 1; min-height: 0; position: relative; margin-top: 8px; border-radius: 18px; background: #2c2c2e; }
+  .eqg canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: auto; touch-action: none; }
+  .hs { display: flex; gap: 16px; margin-top: 14px; flex: none; }
+  .hs > div { flex: 1; border-radius: 16px; background: #2c2c2e; padding: 12px 16px; touch-action: none; cursor: ew-resize; }
+  .hs b { font-size: 16px; font-weight: 600; } .hs em { float: right; font-style: normal; font-size: 15px; color: rgba(235,235,245,.6); }
+  .hs .trk { height: 8px; margin-top: 10px; border-radius: 4px; background: rgba(255,255,255,.18); overflow: hidden; } .hs .trk div { height: 100%; background: #ff375f; border-radius: 4px; }
+  .eq.off .eqg, .eq.off .hs, .eq.off .chips2 { opacity: .45; pointer-events: none; }
+
+  .wsheet { width: 760px; height: 560px; }
+  .wbox { height: 52px; border-radius: 14px; background: #2c2c2e; display: flex; align-items: center; padding: 0 16px; gap: 10px; font-size: 19px; color: rgba(235,235,245,.6); flex: 1; }
+
+  /* the Dock's Brightness / Volume pop-up: a tall Control Center slider over its button */
+  .pop { position: absolute; z-index: 6; width: 112px; bottom: 152px; padding: 14px 14px 16px; border-radius: 32px; background: rgba(30,33,38,.92); display: flex; flex-direction: column; align-items: center;
+         box-shadow: 0 18px 40px rgba(0,0,0,.45); transform-origin: 50% 300px; transform: scale(.85); opacity: 0; transition: transform .22s cubic-bezier(.2,.8,.3,1), opacity .22s; }
+  .pop.on { transform: none; opacity: 1; }
+  .pop b { font-size: 17px; font-weight: 600; } .pop span { font-size: 14px; font-weight: 500; color: rgba(255,255,255,.7); margin-top: 10px; }
+  .vcap { width: 84px; height: 230px; margin-top: 10px; border-radius: 42px; background: rgba(255,255,255,.2); position: relative; overflow: hidden; touch-action: none; cursor: ns-resize;
+          transition: transform .32s cubic-bezier(.34,1.7,.5,1); }
+  .vcap.drag { transform: scale(1.14); transition: transform .13s cubic-bezier(0,0,.2,1); }
+  .vcap .lv { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.95); }
+  .vcap svg { position: absolute; left: 50%; bottom: 21px; width: 39px; height: 39px; margin-left: -19.5px; }
+  .popov { position: absolute; inset: 0; z-index: 5; display: none; }
+
+  /* StandBy (screensaver) */
+  .stby { position: absolute; inset: 0; z-index: 9; background: #000; display: none; cursor: pointer; }
+  .stby canvas { position: absolute; inset: 0; pointer-events: none; }
+  .toast { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); z-index: 9; padding: 12px 22px; border-radius: 22px; background: rgba(40,40,44,.92); font-size: 17px;
+           opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+  .toast.on { opacity: 1; }
+
+  .times { opacity: 1; width: auto; margin-top: 0; }
+  .app { gap: 0; } .app i { border-radius: 0; box-shadow: none; background: none; } .app i svg, .dk .di i svg { width: 100%; height: 100%; }
 </style>
 </head>
 <body>
 <header>
   <h1>Apple iPad Theme</h1>
-  <p>Premium infotainment for any Android car head unit, free. This is a live copy of it running in your browser:
-     change the weather, play music, open the lyrics, swipe down for Control Center, switch to the analog clock, turn the volume or take a call.</p>
+  <p>Premium infotainment for any Android car head unit, free. This is a live copy of it running in your browser, laid out like the app:
+     the home screen, Navigation, Music with lyrics and Up Next, Phone, the Dock (Dark Mode, Screensaver, Brightness, Volume, Equalizer, Apps),
+     Wi-Fi and Bluetooth, and Control Center. Change the weather, swipe between Home and Music, or swipe down from the top.</p>
 </header>
 
 <div class="bezel"><div class="fit" id="fit">
   <div class="screen" id="screen">
     <canvas id="sky" width="1280" height="720"></canvas>
-    <div class="ui" id="home">
-      <div class="status">
+
+    <!-- ===================== Home ===================== -->
+    <div class="page on" id="home" data-page="home">
+      <div class="status" style="position:relative;left:0;right:0;top:0;height:132px;padding:10px 24px 4px;flex:none">
         <div class="clockbox" id="clockBox" title="Swipe up or down to switch between digital and analog">
           <div class="face" id="digi"><div class="clock" id="clock">12:41<small>PM</small></div><div class="date"><span id="date">Sun, Dec 13</span><span class="net" id="net">↓ 14 KB/s</span></div></div>
           <div class="face ana" id="ana"><canvas id="anaCv" width="276" height="276"></canvas><div><div class="aday" id="aday">SUNDAY</div><div class="adate" id="adate">Dec 13</div></div></div>
         </div>
         <div class="spd"><i class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13.5l4-4.5"/></svg></i><div><b id="speed">48 km/h</b><span>Speed</span></div></div>
         <div class="vdiv"></div>
-        <div class="wxb"><svg class="ico" id="wxIcon" viewBox="0 0 24 24"></svg><div id="wxText"><b id="temp">24°C</b><span id="place">Shimla</span></div></div>
+        <div class="wxb" id="wxBox" title="Long-press: preview each weather effect"><svg class="ico" id="wxIcon" viewBox="0 0 24 24"></svg><div id="wxText"><b id="temp">24°C</b><span id="place">Shimla</span></div></div>
         <div class="ctrls">
-          <div class="tile" title="Wi-Fi"><i class="dot"><svg viewBox="0 7 100 100"><g fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"><path d="M12.53 42.39A56 56 0 0 1 87.47 42.39"/><path d="M27.25 58.73A34 34 0 0 1 72.75 58.73"/></g><path d="M50 86L59.37 73.6A14 14 0 0 0 40.63 73.6Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg></i><div><b>Wi-Fi</b><span>Phone</span></div></div>
-          <div class="tile" title="Bluetooth"><i class="dot"><svg viewBox="0 0 100 100"><path d="M28 32L72 68L50 88L50 12L72 32L28 68" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></i><div><b>Bluetooth</b><span>iPhone</span></div></div>
+          <div class="tile" id="wifiTile" title="Wi-Fi"><i class="dot"><svg viewBox="0 7 100 100"><g fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"><path d="M12.53 42.39A56 56 0 0 1 87.47 42.39"/><path d="M27.25 58.73A34 34 0 0 1 72.75 58.73"/></g><path d="M50 86L59.37 73.6A14 14 0 0 0 40.63 73.6Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg></i><div><b>Wi-Fi</b><span id="wifiSub">Phone</span></div></div>
+          <div class="tile" id="btTile" title="Bluetooth"><i class="dot"><svg viewBox="0 0 100 100"><path d="M28 32L72 68L50 88L50 12L72 32L28 68" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></i><div><b>Bluetooth</b><span id="btSub">iPhone</span></div></div>
           <div class="bpill" id="bpill" title="Brightness"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4" fill="#fff" opacity=".75"/></svg><div class="tr"><div id="bfill"></div></div><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="4.2" fill="#fff"/><g stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg></div>
         </div>
       </div>
-      <div class="grid" id="grid"></div>
-      <div class="music" id="card" title="Open Now Playing">
-        <canvas id="art" width="336" height="336"></canvas>
-        <div class="t" id="title"></div><div class="a" id="artist"></div>
-        <div class="bar"><div id="prog"></div></div>
-        <div class="times"><span id="pos">0:00</span><span id="rem">-0:00</span></div>
-        <div class="ctl">
-          <button data-act="prev" aria-label="Previous"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M11 6v12L2 12zM21 6v12l-9-6z"/></svg></button>
-          <button class="play" data-act="play" aria-label="Play or pause"><svg width="26" height="26" viewBox="0 0 24 24" class="pp"><path d="M7 5l12 7-12 7z" fill="#111"/></svg></button>
-          <button data-act="next" aria-label="Next"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M13 6v12l9-6zM3 6v12l9-6z"/></svg></button>
+      <div class="hbody">
+        <div class="hgrid" id="hgrid"></div>
+        <div class="rcol">
+          <div class="mcard glass" id="mcard">
+            <div class="mtop" id="mtop" title="Open Now Playing"><canvas id="art" width="200" height="200"></canvas><div class="tx"><b id="title"></b><span id="artist"></span></div></div>
+            <div class="mid"><div class="un">UP NEXT</div><div class="q1" id="q1"></div></div>
+            <div class="seek" id="seek1"><div class="trk"><div></div></div></div>
+            <div class="times"><span id="pos">0:00</span><span id="rem">-0:00</span></div>
+            <div class="ctr"><div><button data-act="prev" aria-label="Previous"></button></div><div><button class="disc" data-act="play" aria-label="Play or pause"></button></div><div><button data-act="next" aria-label="Next"></button></div></div>
+            <div class="vpill glass" style="box-shadow:none"><div class="vline" data-vol></div></div>
+          </div>
         </div>
       </div>
-      <div class="dock" id="dock"></div>
+      <div class="dots"><i class="on"></i><i></i></div>
+      <div class="dk" data-sel="home"></div>
     </div>
-    <div class="np" id="np">
-      <div class="bg" id="npbg"></div>
-      <button class="close" id="npClose" aria-label="Close">⌄</button>
-      <div class="left">
-        <canvas id="art2" width="720" height="720"></canvas>
-        <div class="t" id="title2"></div><div class="a" id="artist2"></div>
-        <div class="bar"><div id="prog2"></div></div>
-        <div class="times"><span id="pos2">0:00</span><span id="rem2">-0:00</span></div>
-        <div class="ctl">
-          <button data-act="prev"><svg width="40" height="40" viewBox="0 0 24 24" fill="#fff"><path d="M11 6v12L2 12zM21 6v12l-9-6z"/></svg></button>
-          <button class="play" data-act="play" style="width:72px;height:72px"><svg width="30" height="30" viewBox="0 0 24 24" class="pp"><path d="M7 5l12 7-12 7z" fill="#111"/></svg></button>
-          <button data-act="next"><svg width="40" height="40" viewBox="0 0 24 24" fill="#fff"><path d="M13 6v12l9-6zM3 6v12l9-6z"/></svg></button>
+
+    <!-- ===================== Navigation ===================== -->
+    <div class="page" id="nav" data-page="nav">
+      <div class="sbar"></div>
+      <div class="nbody">
+        <div class="mapbox glass">
+          <canvas id="map" width="696" height="452"></canvas>
+          <div class="ntop"><div class="sum" id="sum"><div style="flex:1"><b id="sumT">Mall Road</b><span id="sumS"></span></div><span class="spill end" id="endBtn">End</span></div>
+            <span class="spill where" id="whereBtn">⌕&nbsp; Where to?</span></div>
+          <div class="nbot"><div class="spd2"><b id="spd2">--</b><span>&nbsp; km/h</span></div><span style="flex:1"></span><span class="spill" id="gmaps">Google Maps</span></div>
+        </div>
+        <div class="nright">
+          <div class="turn glass" id="turn">
+            <div class="idle"><b>No Route</b><p>Tap “Where to?” on the map,<br>or start a route in Google Maps.</p></div>
+            <div class="guide"><div class="row"><svg id="arrow" viewBox="0 0 120 120"></svg><span class="dist" id="dist">400 m</span></div><div class="road" id="road">Turn right onto Mall Road</div></div>
+          </div>
+          <div class="nmus glass"><canvas id="art4" width="128" height="128"></canvas><div class="tx"><b id="t4"></b><span id="a4"></span></div>
+            <button class="pbtn rg" data-act="prev"></button><button class="pbtn rg play" data-act="play"></button><button class="pbtn rg" data-act="next"></button></div>
         </div>
       </div>
-      <div class="lyr"><div class="lines" id="lines"></div></div>
+      <div class="dk" data-sel="nav"></div>
     </div>
+
+    <!-- ===================== Music (Now Playing) ===================== -->
+    <div class="page" id="music" data-page="music">
+      <canvas class="mesh" id="mesh" width="320" height="180"></canvas>
+      <div class="sbar"></div>
+      <div class="mbody">
+        <div class="mhead">
+          <div class="left"><div class="gbtn glass press" id="scriptBtn" style="position:absolute;left:0;width:150px">Lyrics&nbsp; Aa</div><div class="gbtn glass press" id="eqBtn" style="position:absolute;left:162px;width:84px;font-weight:600">EQ</div></div>
+          <div class="src"><i class="eqb" id="eqbars"><s></s><s></s><s></s><s></s></i><span id="srcName">Bluetooth</span><span class="open" id="openApp">   ·   Open app  ›</span></div>
+          <div class="vsw glass"><i id="swAll" class="on" title="Cover, lyrics and Up Next"></i><i id="swLyr" title="Lyrics"></i></div>
+        </div>
+        <div class="stage" id="stage">
+          <canvas class="cover" id="art2" width="560" height="560" title="Tap: play / pause. Swipe: next / previous"></canvas>
+          <div class="lyr"><div class="lines" id="lines"></div></div>
+          <div class="upn glass"><div class="hr"><b>Up Next</b><span class="see" id="seeAll">See All</span></div><div class="from" id="from">Playing from Bluetooth</div><div class="q2" id="q2"></div></div>
+        </div>
+        <div class="mt" id="title2"></div><div class="ma" id="artist2"></div>
+        <div class="mtl"><div class="seek" id="seek2"><div class="trk"><div></div></div></div><div class="times" style="font-weight:500"><span id="pos2">0:00</span><span id="rem2">-0:00</span></div></div>
+        <div class="mctr"><div class="vp glass"><div class="vline" data-vol></div></div><span class="sp"></span>
+          <button class="pbtn" data-act="prev" style="width:64px;height:46px"></button><button class="pbtn" data-act="play" id="pp2" style="width:72px;height:50px;margin:0 56px"></button><button class="pbtn" data-act="next" style="width:64px;height:46px"></button>
+          <span class="sp"></span><span style="width:340px"></span></div>
+      </div>
+      <div class="dots"><i></i><i class="on"></i></div>
+      <div class="dk" data-sel="music"></div>
+    </div>
+
+    <!-- ===================== Phone ===================== -->
+    <div class="page" id="phone" data-page="phone">
+      <div class="sbar"></div>
+      <div class="pbody">
+        <div class="plist glass">
+          <div class="phead"><div class="seg"><i class="on" id="tabRec">Recents</i><i id="tabCon">Contacts</i></div><span class="pstat">Phone connected</span></div>
+          <div class="psearch" id="psearch"><svg width="20" height="20" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="2.4"/><path d="M15.5 15.5l5 5" stroke="rgba(255,255,255,.6)" stroke-width="2.4" stroke-linecap="round"/></svg>Search contacts</div>
+          <div class="prows" id="prows"></div>
+        </div>
+        <div class="pad glass">
+          <div class="num"><span style="width:44px"></span><b id="number"></b><i id="del" title="Delete (hold: clear)"><svg width="26" height="22" viewBox="0 0 26 22"><path d="M8 2h15a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8L1 11z" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2" stroke-linejoin="round"/><path d="M12 7l8 8M20 7l-8 8" stroke="rgba(255,255,255,.7)" stroke-width="2" stroke-linecap="round"/></svg></i></div>
+          <div class="keys" id="keys"></div>
+          <div class="callb press" id="dial"></div>
+        </div>
+      </div>
+      <div class="dk" data-sel="phone"></div>
+    </div>
+
+    <!-- ===================== Apps ===================== -->
+    <div class="page" id="apps" data-page="apps">
+      <div class="sbar"></div>
+      <div class="abody"><div class="agrid" id="agrid"></div><div class="asearch glass"><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M15.5 15.5l5 5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>Search</div></div>
+      <div class="dk" data-sel="apps"></div>
+    </div>
+
     <canvas id="front" width="1280" height="720"></canvas>
+    <div class="popov" id="popov"></div>
+    <div class="pop" id="pop"><b id="popPct">50%</b><div class="vcap" id="popCap"><div class="lv"></div></div><span id="popName">Volume</span></div>
+
+    <!-- Wi-Fi / Bluetooth -->
+    <div class="ov" id="conn"><div class="sheet" style="width:980px;height:570px">
+      <div class="shead"><div class="seg2"><i id="segWifi" class="on">Wi-Fi</i><i id="segBt">Bluetooth</i></div><span style="flex:1"></span><span class="lnk blue" id="more">More settings</span><span class="done" data-close>Done</span></div>
+      <div class="cbody"><div class="hero" id="hero"></div><div class="clist" id="clist"></div></div>
+    </div></div>
+
+    <!-- Equalizer -->
+    <div class="ov" id="eq"><div class="sheet eqsheet eq" id="eqSheet">
+      <div class="eqh"><i class="gi" id="eqIco"></i><div class="tx"><b>Equalizer</b><span id="eqStat">On · Flat</span></div><span class="sp"></span><span class="sw on" id="eqSw" style="margin-right:18px;cursor:pointer"></span><span class="lnk blue" id="eqReset">Reset</span><span class="done" data-close>Done</span></div>
+      <div class="chips2" id="presets"></div>
+      <div class="eqg"><canvas id="eqCv" width="996" height="300"></canvas></div>
+      <div class="hs" id="hs"></div>
+    </div></div>
+
+    <!-- Where to? -->
+    <div class="ov" id="where"><div class="sheet wsheet">
+      <div class="shead"><div class="wbox"><svg width="20" height="20" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="rgba(235,235,245,.6)" stroke-width="2.4"/><path d="M15.5 15.5l5 5" stroke="rgba(235,235,245,.6)" stroke-width="2.4" stroke-linecap="round"/></svg>Search for a place</div><span class="done" data-close style="margin-left:12px">Cancel</span></div>
+      <div class="ghd" style="padding-top:18px">Recents</div><div class="grp" id="places" style="overflow-y:auto"></div>
+    </div></div>
+
     <div class="ccveil" id="ccVeil"></div>
     <div class="cc" id="cc"><div class="ccg" id="ccg"></div></div>
     <div class="flash" id="flash"></div>
     <div class="hud" id="hud"><svg id="spk" viewBox="0 0 84 84"></svg><div class="track"><div id="volFill"></div></div></div>
     <div class="call" id="call">
-      <div class="av">MA</div>
-      <div class="who"><span id="callSub">Incoming call · +91 98765 43210</span><b>Maya</b></div>
+      <div class="av" id="callAv">MA</div>
+      <div class="who"><span id="callSub">Incoming call · +91 98765 43210</span><b id="callName">Maya</b></div>
       <button class="no" id="decline" aria-label="Decline"><svg viewBox="0 0 24 24" fill="#fff" style="transform:rotate(135deg)"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/></svg></button>
       <button class="yes" id="accept" aria-label="Answer"><svg viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/></svg></button>
     </div>
+    <div class="stby" id="stby"><canvas id="stbyCv" width="1280" height="720"></canvas></div>
+    <div class="toast" id="toast"></div>
   </div>
 </div></div>
 
@@ -279,13 +642,12 @@
     <div class="row"><span class="chips"><button class="chip" id="dayBtn">☀︎ Day</button><button class="chip" id="nightBtn">☾ Night</button></span></div>
   </div>
   <div class="box">
-    <h3>Music &amp; lyrics</h3>
+    <h3>Screens</h3>
     <div class="chips">
-      <button class="chip" data-act="play">⏯ Play / Pause</button>
-      <button class="chip" data-act="next">⏭ Next song</button>
-      <button class="chip" id="lyrBtn">☰ Lyrics</button>
+      <button class="chip" data-go="home">Home</button><button class="chip" data-go="nav">Navigation</button><button class="chip" data-go="music">Music</button>
+      <button class="chip" data-go="phone">Phone</button><button class="chip" data-go="apps">Apps</button>
     </div>
-    <div class="row" style="font-size:13px">Tap the music card for Now Playing. Tap a lyric line to jump to it.</div>
+    <div class="row" style="font-size:13px">Or use the Dock, as on the car. Swipe left / right between Home and Music. Slide a finger along the Dock: the icon under it grows.</div>
   </div>
   <div class="box">
     <h3>Car</h3>
@@ -294,14 +656,15 @@
       <button class="chip" id="volUp">🔊 Volume +</button>
       <button class="chip" id="callBtn">📞 Incoming call</button>
       <button class="chip" id="ccBtn">▤ Control Center</button>
+      <button class="chip" id="darkBtn">◐ Dark Mode</button>
       <button class="chip" id="clockBtn">🕰 Analog / Digital</button>
     </div>
-    <div class="row" style="font-size:13px">Swipe down from the top of the screen for Control Center. Swipe up or down on the time for the analog clock. Keyboard: ← → weather, ↑ ↓ volume, space play/pause, L lyrics, C Control Center.</div>
+    <div class="row" style="font-size:13px">Swipe down from the top of the screen for Control Center. Swipe up or down on the time for the analog clock. Keyboard: ← → weather, ↑ ↓ volume, space play/pause, L lyrics, C Control Center, D Dark Mode.</div>
   </div>
 </div>
 
-<p class="note">The real app is native Android (Java, no libraries) and runs on a 1 GB, quad-core Cortex-A7 head unit. This page imitates it with HTML canvas.
-Songs and lyrics here are made up for the demo. Rain on the glass in the app is a port of Codrops' RainEffect by Lucas Bebber.
+<p class="note">The real app is native Android (Java, no libraries) and runs on a 1 GB, quad-core Cortex-A7 head unit. This page copies its screens with HTML and canvas.
+Songs, lyrics, contacts and places here are made up for the demo, and the apps on the home screen stand in for the ones installed on your unit.
 <a href="https://github.com/SUNAY08/android-car-infotainment-apple-ipad-theme">Source on GitHub</a></p>
 
 <script>
@@ -335,7 +698,7 @@ setInterval(() => {
 const anaCv = document.getElementById("anaCv"), anaG = anaCv.getContext("2d");
 function drawAnalog() {
   if (anaShown !== true) return;
-  const g = anaG, S = 276, cx = S / 2, cy = S / 2, r = S / 2 * 0.9, dark = night, ink = dark ? "#fff" : "#1c1c1e";
+  const g = anaG, S = 276, cx = S / 2, cy = S / 2, r = S / 2 * 0.9, dark = night || darkMode, ink = dark ? "#fff" : "#1c1c1e";
   g.clearRect(0, 0, S, S);
   g.save(); g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 18; g.shadowOffsetY = 5;
   g.fillStyle = dark ? "#1c1c1e" : "#fff"; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.restore();
@@ -384,16 +747,6 @@ clockBox.addEventListener("pointermove", e => {
 clockBox.addEventListener("pointerup", () => cy0 = null);
 document.getElementById("clockBtn").onclick = () => showClock(!anaShown, 1);
 
-// the brightness pill at the top right: drag it
-let bright = 0.85;
-const bpill = document.getElementById("bpill");
-function setBright(f) { bright = f; screenEl.style.filter = `brightness(${0.35 + 0.65 * f})`; document.getElementById("bfill").style.width = (f * 100) + "%"; }
-bpill.addEventListener("pointerdown", e => {
-  e.stopPropagation(); bpill.setPointerCapture(e.pointerId); bpill.classList.add("drag");
-  const tr = bpill.querySelector(".tr"), set = ev => { const r = tr.getBoundingClientRect(); setBright(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width))); };
-  set(e); bpill.onpointermove = set; bpill.onpointerup = bpill.onpointercancel = () => { bpill.onpointermove = null; bpill.classList.remove("drag"); };
-});
-
 // ---------------------------------------------------------------- apps (generic icons, drawn here)
 const I = {
   phone: '<path fill="#fff" d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/>',
@@ -410,16 +763,6 @@ const I = {
   sun: '<circle cx="12" cy="12" r="4.5" fill="#ffd60a"/><g stroke="#ffd60a" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g>',
   vol: '<path fill="#64d2ff" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#64d2ff" stroke-width="2" fill="none" stroke-linecap="round"/>',
 };
-const apps = [["Phone", "phone", "linear-gradient(#5ef07a,#24c048)"], ["Music", "music", "linear-gradient(#ff5e7e,#fa2d48)"], ["Maps", "maps", "linear-gradient(#5ac8fa,#007aff)"],
-  ["Weather", "cloud", "linear-gradient(#4fa3ff,#1c63d6)"], ["Radio", "radio", "linear-gradient(#ffb340,#ff8a00)"], ["Videos", "video", "linear-gradient(#3a3a40,#1c1c1f)"],
-  ["Podcasts", "pod", "linear-gradient(#c56bff,#8e2de2)"], ["Settings", "gear", "linear-gradient(#a8a8b0,#6e6e76)"]];
-const svg = (k, sz) => `<svg viewBox="0 0 24 24" style="width:${sz}px;height:${sz}px">${I[k]}</svg>`;
-document.getElementById("grid").innerHTML = apps.map(([n, k, bg]) => `<div class="app" data-app="${n}"><i style="background:${bg}">${svg(k, 58)}</i>${n}</div>`).join("");
-document.getElementById("dock").innerHTML = ["home", "nav", "music", "phone"].map(k => `<i>${svg(k, 44)}</i>`).join("") + '<div class="sep"></div>'
-  + ["moon", "sun", "vol"].map(k => `<i>${svg(k, 44)}</i>`).join("");
-document.querySelector('[data-app="Weather"]').onclick = () => setWx((WX.indexOf(wx) + 1) % WX.length);
-document.querySelector('[data-app="Music"]').onclick = () => openNP(true);
-
 // ---------------------------------------------------------------- weather
 const WX = ["Clear", "Clouds", "Drizzle", "Rain", "Storm", "Snow", "Fog"];
 const TEMP = { Clear: 27, Clouds: 23, Drizzle: 19, Rain: 18, Storm: 16, Snow: -2, Fog: 9 };
@@ -596,6 +939,7 @@ function frame(now) {
   // ---- back: wallpaper, sky tint, sun / moon / stars, clouds, far fog
   if (bgT < 1) bgT = Math.min(1, bgT + dt / 0.8);
   drawBg(sky);
+  if (darkMode) { sky.fillStyle = "rgba(0,0,0,.55)"; sky.fillRect(0, 0, W, H); }
   const dim = wx === "Storm" ? 0.5 : wx === "Rain" ? 0.3 : wx === "Clouds" || wx === "Fog" || wx === "Drizzle" ? 0.18 : 0;
   if (night) { sky.fillStyle = "rgba(4,6,20,.55)"; sky.fillRect(0, 0, W, H); }
   if (wx === "Snow") { sky.fillStyle = "rgba(180,200,230,.18)"; sky.fillRect(0, 0, W, H); }
@@ -666,7 +1010,478 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// ---------------------------------------------------------------- music (made-up songs, art drawn here)
+// ================================================================ icons: the app's own iOS tiles (Icons.java), drawn as SVG
+// the iOS icon shape is a superellipse (|x|^2.5 + |y|^2.5 = 1), not a rounded rectangle
+const SQ = (() => { let d = ""; for (let i = 0; i < 120; i++) { const a = 2 * Math.PI * i / 120, c = Math.cos(a), s = Math.sin(a);
+  d += (i ? "L" : "M") + (50 + 50 * Math.sign(c) * Math.pow(Math.abs(c), 0.4)).toFixed(2) + " " + (50 + 50 * Math.sign(s) * Math.pow(Math.abs(s), 0.4)).toFixed(2); } return d + "Z"; })();
+const sqAt = (l, t, s) => SQ.replace(/([\d.]+) ([\d.]+)/g, (m, x, y) => (l + x * s / 100).toFixed(2) + " " + (t + y * s / 100).toFixed(2));
+// white glyphs on a 24 box (Glyphs.java shapes); "C" is the colour
+const GL = {
+  phone: '<path fill="C" d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/>',
+  nav: '<path fill="C" d="M21 3L3 10.5l7.5 3 3 7.5z"/>',
+  home: '<path fill="C" d="M12 2.8l9.2 8.2a.8.8 0 0 1-.55 1.4H19V20a1 1 0 0 1-1 1h-3.6v-5.6H9.6V21H6a1 1 0 0 1-1-1v-7.6H3.35a.8.8 0 0 1-.55-1.4z"/>',
+  crescent: '<path fill="C" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+  sun: '<circle cx="12" cy="12" r="4.4" fill="C"/><g stroke="C" stroke-width="2.1" stroke-linecap="round"><path d="M12 2.3v2.4M12 19.3v2.4M2.3 12h2.4M19.3 12h2.4M5.1 5.1l1.7 1.7M17.2 17.2l1.7 1.7M5.1 18.9l1.7-1.7M17.2 6.8l1.7-1.7"/></g>',
+  speaker: '<path fill="C" d="M3.5 9h3.8l5-4.2c.5-.4 1.2 0 1.2.6v13.2c0 .6-.7 1-1.2.6l-5-4.2H3.5a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z"/><path d="M16.2 8.6a5 5 0 0 1 0 6.8M18.9 6a8.6 8.6 0 0 1 0 12" stroke="C" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  eq: '<g stroke="C" stroke-width="2.2" stroke-linecap="round"><path d="M6 3.5v17M12 3.5v17M18 3.5v17"/></g><g fill="C"><rect x="3" y="13" width="6" height="3.6" rx="1.8"/><rect x="9" y="6.5" width="6" height="3.6" rx="1.8"/><rect x="15" y="10.5" width="6" height="3.6" rx="1.8"/></g>',
+  antenna: '<g fill="none" stroke="C" stroke-width="2.2" stroke-linecap="round"><path d="M5.2 5.2a9.6 9.6 0 0 0 0 13.6M18.8 5.2a9.6 9.6 0 0 1 0 13.6M8.3 8.3a5.2 5.2 0 0 0 0 7.4M15.7 8.3a5.2 5.2 0 0 1 0 7.4"/></g><circle cx="12" cy="12" r="2.2" fill="C"/>',
+  play: '<path fill="C" d="M8 5.2c0-.8.9-1.3 1.6-.9l10 6c.7.4.7 1.4 0 1.8l-10 6c-.7.4-1.6-.1-1.6-.9z"/>',
+  pod: '<g fill="none" stroke="C" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="10" r="2.6"/><path d="M6.6 15.4a7.6 7.6 0 1 1 10.8 0M9.1 13a3.9 3.9 0 1 1 5.8 0"/></g><path fill="C" d="M10.6 14.2h2.8l-.6 6.6h-1.6z"/>',
+  pin: '<path fill="C" d="M12 2.2a7.2 7.2 0 0 1 7.2 7.2c0 5.2-7.2 12.4-7.2 12.4S4.8 14.6 4.8 9.4A7.2 7.2 0 0 1 12 2.2zm0 4.3a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8z"/>',
+  cloud: '<path fill="C" d="M7 18.5a4.8 4.8 0 0 1-.7-9.6 6 6 0 0 1 11.4 1.7 4 4 0 0 1-.2 7.9z"/>',
+  camera: '<path fill="C" d="M8.5 5.5l1.3-2h4.4l1.3 2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2zM12 8.3a4.6 4.6 0 1 0 0 9.2 4.6 4.6 0 0 0 0-9.2z"/>',
+  photo: '<g fill="C"><circle cx="12" cy="6.2" r="3.4" opacity=".95"/><circle cx="17.4" cy="9.6" r="3.4" opacity=".75"/><circle cx="16.2" cy="15.6" r="3.4" opacity=".9"/><circle cx="7.8" cy="15.6" r="3.4" opacity=".8"/><circle cx="6.6" cy="9.6" r="3.4" opacity=".7"/></g>',
+  folder: '<path fill="C" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/>',
+  car: '<path fill="C" d="M5.4 10.2L7 5.8A2 2 0 0 1 8.9 4.5h6.2a2 2 0 0 1 1.9 1.3l1.6 4.4A2.5 2.5 0 0 1 20.5 12.6V18a1 1 0 0 1-1 1h-1.6a1 1 0 0 1-1-1v-1.2H7.1V18a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-5.4a2.5 2.5 0 0 1 1.9-2.4zm2.1-.2h9l-1.2-3.3a.6.6 0 0 0-.6-.4H9.3a.6.6 0 0 0-.6.4zM6.5 12.2a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zm11 0a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z"/>',
+  bag: '<path fill="C" d="M5 8h14l-1 12H6zM8.5 8V6.5a3.5 3.5 0 0 1 7 0V8" stroke="C" stroke-width="2" fill-opacity="1"/><path d="M8.5 8V6.5a3.5 3.5 0 0 1 7 0V8" fill="none" stroke="C" stroke-width="2"/>',
+  wave: '<path d="M3 12h2.5M7.5 8v8M11.5 5v14M15.5 9v6M19.5 11v2" stroke="C" stroke-width="2.4" stroke-linecap="round"/>',
+  globe: '<circle cx="12" cy="12" r="8.6" fill="none" stroke="C" stroke-width="2"/><path d="M3.6 12h16.8M12 3.4c2.6 2.6 3.6 5.6 3.6 8.6s-1 6-3.6 8.6c-2.6-2.6-3.6-5.6-3.6-8.6s1-6 3.6-8.6z" fill="none" stroke="C" stroke-width="2"/>',
+  note: '<path fill="C" d="M5 4.5h14v15H5z" opacity="0"/><g fill="none" stroke="C" stroke-width="2.1" stroke-linecap="round"><path d="M6.5 6.5h11M6.5 11h11M6.5 15.5h7"/></g>',
+  calc: '<g fill="C"><rect x="5" y="3.5" width="14" height="17" rx="2.5" opacity=".25"/><circle cx="8.6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="15.4" cy="12" r="1.5"/><circle cx="8.6" cy="16" r="1.5"/><circle cx="12" cy="16" r="1.5"/><circle cx="15.4" cy="16" r="1.5"/><rect x="7" y="5.6" width="10" height="3.6" rx="1"/></g>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3" fill="C"/><path d="M5.8 11a6.2 6.2 0 0 0 12.4 0M12 17.2V21" fill="none" stroke="C" stroke-width="2" stroke-linecap="round"/>',
+  aux: '<g fill="none" stroke="C" stroke-width="2.1" stroke-linecap="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/></g><rect x="3" y="13" width="4.6" height="7" rx="1.6" fill="C"/><rect x="16.4" y="13" width="4.6" height="7" rx="1.6" fill="C"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="C" stroke-width="2.4"/><path d="M15.5 15.5l5 5" stroke="C" stroke-width="2.4" stroke-linecap="round"/>',
+  list: '<g stroke="C" stroke-width="2.2" stroke-linecap="round"><path d="M8.5 6h12M8.5 12h12M8.5 18h12"/></g><g fill="C"><circle cx="4" cy="6" r="1.4"/><circle cx="4" cy="12" r="1.4"/><circle cx="4" cy="18" r="1.4"/></g>',
+  grid: '<g fill="C"><rect x="3" y="3" width="7.6" height="7.6" rx="2"/><rect x="13.4" y="3" width="7.6" height="7.6" rx="2"/><rect x="3" y="13.4" width="7.6" height="7.6" rx="2"/><rect x="13.4" y="13.4" width="7.6" height="7.6" rx="2"/></g>',
+  quote: '<path fill="C" d="M7.5 7A3.5 3.5 0 0 0 4 10.5 3.5 3.5 0 0 0 7 14c-.3 1.8-1.4 3-3 3.6l.5 1.4C8 18 10.5 15 11 10.5A3.5 3.5 0 0 0 7.5 7zm9 0A3.5 3.5 0 0 0 13 10.5 3.5 3.5 0 0 0 16 14c-.3 1.8-1.4 3-3 3.6l.5 1.4C17 18 19.5 15 20 10.5A3.5 3.5 0 0 0 16.5 7z"/>',
+  prev: '<path fill="C" d="M11.4 6.2v11.6c0 .7-.8 1.1-1.3.6L2.7 12.6a.8.8 0 0 1 0-1.2l7.4-5.8c.5-.5 1.3-.1 1.3.6zm10 0v11.6c0 .7-.8 1.1-1.3.6l-7.4-5.8a.8.8 0 0 1 0-1.2l7.4-5.8c.5-.5 1.3-.1 1.3.6z"/>',
+  next: '<path fill="C" d="M12.6 6.2v11.6c0 .7.8 1.1 1.3.6l7.4-5.8a.8.8 0 0 0 0-1.2l-7.4-5.8c-.5-.5-1.3-.1-1.3.6zm-10 0v11.6c0 .7.8 1.1 1.3.6l7.4-5.8a.8.8 0 0 0 0-1.2L3.9 5.6c-.5-.5-1.3-.1-1.3.6z"/>',
+  pause: '<rect x="5.5" y="4.5" width="4.6" height="15" rx="1.3" fill="C"/><rect x="13.9" y="4.5" width="4.6" height="15" rx="1.3" fill="C"/>',
+  wifi: '<g transform="scale(.24) translate(0,-7)"><g fill="none" stroke="C" stroke-width="12" stroke-linecap="round"><path d="M12.53 42.39A56 56 0 0 1 87.47 42.39"/><path d="M27.25 58.73A34 34 0 0 1 72.75 58.73"/></g><path d="M50 86L59.37 73.6A14 14 0 0 0 40.63 73.6Z" fill="C" stroke="C" stroke-width="3" stroke-linejoin="round"/></g>',
+  bt: '<g transform="scale(.24)"><path d="M28 32L72 68L50 88L50 12L72 32L28 68" fill="none" stroke="C" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></g>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="C"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" fill="none" stroke="C" stroke-width="2.2"/>',
+  headphones: '<g fill="none" stroke="C" stroke-width="2.1" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/></g><rect x="3" y="13.5" width="5" height="7" rx="2" fill="C"/><rect x="16" y="13.5" width="5" height="7" rx="2" fill="C"/>',
+};
+const gsv = (k, col, size, extra = "") => `<svg viewBox="0 0 24 24"${size ? ` width="${size}" height="${size}"` : ""} ${extra}>${GL[k].replace(/="C"/g, `="${col}"`)}</svg>`;
+let gid = 0;
+// Icons.tile(): a squircle with a top-to-bottom gradient and the glyph in the middle at `scale` of the tile
+function tileSVG(glyph, top, bottom, fg, scale) {
+  const id = "tg" + (++gid), g = 100 * scale, o = (100 - g) / 2;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>`
+    + `<linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`
+    + `<path d="${SQ}" fill="url(#${id})"/><g transform="translate(${o} ${o}) scale(${g / 24})">${GL[glyph].replace(/="C"/g, `="${fg}"`)}</g><path d="${SQ}" fill="url(#${id}s)"/></svg>`;
+}
+const DT = "#2c2c2e", DB = "#111113";
+// Apple Music style: pink tile, the white beamed note (Icons.musicTile); dark: the same note in pink on black
+function musicTile(dark) {
+  const id = "tg" + (++gid), c = dark ? "#ff375f" : "#fff";
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark ? DT : "#ff6e8c"}"/><stop offset="1" stop-color="${dark ? DB : "#ff2d55"}"/></linearGradient></defs>`
+    + `<path d="${SQ}" fill="url(#${id})"/><g stroke="${c}" stroke-width="7.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M40 70V31M75 60V18.5M40 31L75 18.5"/></g>`
+    + `<g fill="${c}"><ellipse cx="31" cy="75.5" rx="11.2" ry="9" transform="rotate(-22 31 75.5)"/><ellipse cx="66" cy="65.5" rx="11.2" ry="9" transform="rotate(-22 66 65.5)"/></g></svg>`;
+}
+// macOS Launchpad / iOS Apps: a light tile with nine coloured squircles (Icons.appsTile)
+function appsTile() {
+  const id = "tg" + (++gid), cols = ["#64d2ff", "#ffd60a", "#ff453a", "#30d158", "#0a84ff", "#bf5af2", "#ff9f0a", "#ff375f", "#5e5ce6"];
+  const pad = 15.5, gap = 4.2, cell = (100 - pad * 2 - gap * 2) / 3;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfbfd"/><stop offset="1" stop-color="#e4e4e8"/></linearGradient></defs><path d="${SQ}" fill="url(#${id})"/>`
+    + cols.map((c, i) => `<path d="${sqAt(pad + (i % 3) * (cell + gap), pad + Math.floor(i / 3) * (cell + gap), cell)}" fill="${c}"/>`).join("") + "</svg>";
+}
+// iPhone Settings: silver tile, toothed gear, three spokes (Icons.settingsTile); dark swaps the two
+function settingsTile(dark) {
+  const id = "tg" + (++gid), ink = dark ? "#aeaeb2" : "#3a3b40";
+  const teeth = (cx, R, r, n, a0) => { let d = ""; for (let i = 0; i < n * 4; i++) { const a = 2 * Math.PI * i / (n * 4) + a0, rad = (i % 4 === 1 || i % 4 === 2) ? R : r;
+    d += (i ? "L" : "M") + (cx + rad * Math.cos(a)).toFixed(2) + " " + (cx + rad * Math.sin(a)).toFixed(2); } return d + "Z"; };
+  const sp = [0, 1, 2].map(k => { const a = (-90 + k * 120) * Math.PI / 180; return `M50 50L${(50 + 27 * Math.cos(a)).toFixed(2)} ${(50 + 27 * Math.sin(a)).toFixed(2)}`; }).join("");
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark ? DT : "#d3d6db"}"/><stop offset="1" stop-color="${dark ? DB : "#8a8e96"}"/></linearGradient>`
+    + `<linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark ? "#1c1c1e" : "#9a9ea6"}"/><stop offset="1" stop-color="${dark ? "#3a3a3c" : "#d9dce0"}"/></linearGradient>`
+    + `<linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark ? "#2c2c2e" : "#c9ccd1"}"/><stop offset="1" stop-color="${dark ? "#161618" : "#8f939b"}"/></linearGradient></defs>`
+    + `<path d="${SQ}" fill="url(#${id})"/><path d="${teeth(50, 42, 38.5, 32, -Math.PI / 2)}" fill="${ink}"/><circle cx="50" cy="50" r="32.5" fill="url(#${id}a)"/><circle cx="50" cy="50" r="29" fill="${ink}"/>`
+    + `<circle cx="50" cy="50" r="26.5" fill="url(#${id}b)"/><path d="${sp}" stroke="${ink}" stroke-width="5.5" stroke-linecap="round"/><path d="${teeth(50, 15, 12, 10, 0)}" fill="${ink}"/><circle cx="50" cy="50" r="6" fill="url(#${id}b)"/></svg>`;
+}
+// Screensaver: a white clock on the iOS Clock icon's dark squircle (Dock.standbyTile)
+function standbyTile() {
+  const id = "tg" + (++gid);
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3c"/><stop offset="1" stop-color="#1c1c1e"/></linearGradient></defs>`
+    + `<path d="${SQ}" fill="url(#${id})"/><g fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"><circle cx="50" cy="50" r="24"/><path d="M50 50V35.1M50 50l11 4.8"/></g></svg>`;
+}
+// Icons.iosTile / Icons.darkTile: the same table as the app
+const IOS = { phone: ["#5cf777", "#0bbe2e", .62], antenna: ["#ffb340", "#ff6a00", .64], eq: ["#ff6482", "#e8264f", .56], nav: ["#6dd3ff", "#0a84ff", .54], home: ["#64d2ff", "#0a84ff", .50],
+  play: ["#6beb8e", "#28b84a", .50], crescent: ["#3a3a6c", "#0b0b1e", .50, "#f2f2f7"], sun: ["#ffe14a", "#ff9500", .48], speaker: ["#64d2ff", "#0a84ff", .50],
+  camera: ["#e9e9ee", "#a5a5ac", .58, "#1c1c1e"], photo: ["#ffffff", "#ededf2", .58, "#ff9f0a"], folder: ["#ffffff", "#ededf2", .58, "#1a8cff"], car: ["#3d5a80", "#1c2a3a", .58], aux: ["#8e8cf8", "#5856d6", .56], bag: ["#1ac4ff", "#1873eb", .54] };
+const DARKC = { phone: ["#34d058", .62], antenna: ["#ff9f0a", .64], eq: ["#ff4f6e", .56], nav: ["#0a84ff", .54], home: ["#64d2ff", .50], play: ["#4ade80", .50], crescent: ["#e5e5ea", .50],
+  sun: ["#ffd60a", .48], speaker: ["#64d2ff", .50], camera: ["#d1d1d6", .58], photo: ["#ff9f0a", .58], folder: ["#1a8cff", .58], car: ["#64d2ff", .58], aux: ["#7d7aff", .56], bag: ["#0a84ff", .54] };
+function lighten(hex, f) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v + (255 - v) * f)); return "#" + c.map(v => v.toString(16).padStart(2, "0")).join(""); }
+// one icon by name, in the current mode. Other apps (color given) get a gradient tile, and in Dark Mode their colour moves to the symbol
+function icon(glyph, color) {
+  if (glyph === "music") return musicTile(darkMode);
+  if (glyph === "apps") return appsTile();
+  if (glyph === "gear") return settingsTile(darkMode);
+  if (glyph === "standby") return standbyTile();
+  if (darkMode) { const d = DARKC[glyph]; return d ? tileSVG(glyph, DT, DB, d[0], d[1]) : tileSVG(glyph, DT, DB, lighten(color || "#8e8e93", 0.35), 0.56); }
+  const t = !color && IOS[glyph]; if (t) return tileSVG(glyph, t[0], t[1], t[3] || "#fff", t[2]);
+  return tileSVG(glyph, lighten(color, 0.25), color, "#fff", 0.56);
+}
+
+// ================================================================ small helpers
+const $ = id => document.getElementById(id);
+const K = () => screenEl.getBoundingClientRect().height / 720;           // page px per screen px
+let toastT = 0;
+function toast(s) { const t = $("toast"); t.textContent = s; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 1800); }
+// a horizontal drag on el's track: f in 0..1 while it moves, done() when the finger lifts; the element grows while dragged
+function hdrag(el, trackSel, move, done) {
+  el.addEventListener("pointerdown", e => {
+    e.stopPropagation(); el.setPointerCapture(e.pointerId); el.classList.add("drag");
+    const tr = el.querySelector(trackSel), at = ev => { const r = tr.getBoundingClientRect(), w = tr.offsetWidth * K(), x0 = r.left + r.width / 2 - w / 2;   // its size before it grew
+      return Math.max(0, Math.min(1, (ev.clientX - x0) / w)); };
+    let f = at(e); move(f); el.onpointermove = ev => { f = at(ev); move(f); };
+    el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; el.classList.remove("drag"); if (done) done(f); };
+  });
+}
+
+// ================================================================ Dark Mode (Theme.java): smokes the glass and the wallpaper, icons turn to their dark versions
+let darkMode = false;
+try { darkMode = localStorage.getItem("dark") === "1"; } catch (e) {}
+function setDark(d) {
+  darkMode = d; try { localStorage.setItem("dark", d ? "1" : "0"); } catch (e) {}
+  screenEl.classList.toggle("dark", d); $("darkBtn").classList.toggle("on", d);
+  renderIcons(); renderDocks(); if (ccEl.classList.contains("on")) ccRender();
+}
+
+// ================================================================ home icons and the Apps page (stand-ins for the apps on the unit)
+const HOME_APPS = [["Phone", "phone"], ["Podcasts", "pod", "#a855f7"], ["Maps", "pin", "#1a8cff"], ["Music", "music"],
+  ["Radio", "antenna"], ["Videos", "play", "#ff3b30"], ["Weather", "cloud", "#2f80ed"], ["Settings", "gear"]];
+const ALL_APPS = [["AUX", "aux"], ["Browser", "globe", "#0a84ff"], ["Calculator", "calc", "#ff9f0a"], ["Camera", "camera"], ["Car", "car"], ["Equalizer", "eq"], ["Files", "folder"],
+  ["Gallery", "photo"], ["Maps", "pin", "#1a8cff"], ["Music", "music"], ["Navigation", "nav"], ["Notes", "note", "#ffd60a"], ["Phone", "phone"], ["Podcasts", "pod", "#a855f7"],
+  ["Radio", "antenna"], ["Recorder", "mic", "#ff453a"], ["Settings", "gear"], ["Store", "bag"], ["Videos", "play", "#ff3b30"], ["Weather", "cloud", "#2f80ed"], ["Headphones", "headphones", "#5e5ce6"], ["Sound", "wave", "#30b0c7"]];
+function appTap(name) {
+  if (name === "Phone") showPage("phone"); else if (name === "Music") showPage("music"); else if (name === "Maps" || name === "Navigation") showPage("nav");
+  else if (name === "Equalizer") openEq(); else if (name === "Weather") setWx((WX.indexOf(wx) + 1) % WX.length);
+  else toast(`“${name}” opens the app on the unit`);
+}
+function renderIcons() {
+  const row = list => `<div class="r">${list.map(([n, g, c]) => `<div class="app" data-app="${n}"><i>${icon(g, c)}</i><span>${n}</span></div>`).join("")}</div>`;
+  $("hgrid").innerHTML = row(HOME_APPS.slice(0, 4)) + row(HOME_APPS.slice(4));
+  $("agrid").innerHTML = ALL_APPS.slice(0, 18).map(([n, g, c]) => `<div class="app" data-app="${n}"><i>${icon(g, c)}</i><span>${n}</span></div>`).join("");
+}
+document.addEventListener("click", e => { const a = e.target.closest(".app[data-app]"); if (a) appTap(a.dataset.app); });
+
+// ================================================================ the Dock (Dock.java): Home  Navigation Music Phone  |  Dark Mode Screensaver Brightness Volume Equalizer Apps
+const DOCK = [["home", "Home", "home"], ["nav", "Navigation", "nav"], ["music", "Music", "music"], ["phone", "Phone", "phone"], null,
+  ["dark", () => darkMode ? "Dark Mode: On" : "Dark Mode: Off", "crescent"], ["standby", "Screensaver", "standby"], ["bright", "Brightness", "sun"],
+  ["volume", "Volume", "speaker"], ["eq", () => eqOn ? "Equalizer: " + PRESETS[preset] : "Equalizer: Off", "eq"], ["apps", "Apps", "apps"]];
+function renderDocks() {
+  document.querySelectorAll(".dk").forEach(dk => {
+    const sel = dk.dataset.sel;
+    dk.innerHTML = `<div class="shelf glass">${DOCK.map(d => !d ? '<div class="sep"></div>'
+      : `<div class="di${d[0] === sel || (d[0] === "dark" && darkMode) || (d[0] === "eq" && eqOn) ? " on" : ""}" data-k="${d[0]}"><i>${icon(d[2])}</i></div>`).join("")}</div><div class="tip"></div>`;
+  });
+}
+// slide a finger along it: only the icon under the finger grows, its name shows above it; lift to open
+document.addEventListener("pointerdown", e => {
+  const dk = e.target.closest(".dk"); if (!dk || !e.target.closest(".shelf")) return;
+  e.stopPropagation(); dk.setPointerCapture(e.pointerId);
+  const items = [...dk.querySelectorAll(".di")], tip = dk.querySelector(".tip");
+  let hover = null;
+  const at = ev => items.find(it => { const r = it.getBoundingClientRect(); return ev.clientX >= r.left - 10 * K() && ev.clientX <= r.right + 10 * K(); }) || null;
+  const mag = ev => {
+    const it = at(ev); if (it === hover) return; hover = it;
+    items.forEach(x => x.style.transform = x === it ? "scale(1.42)" : "");
+    if (!it) { tip.style.opacity = 0; return; }
+    const d = DOCK.find(q => q && q[0] === it.dataset.k); tip.textContent = typeof d[1] === "function" ? d[1]() : d[1];
+    const dr = dk.getBoundingClientRect(), ir = it.getBoundingClientRect(), k = K();
+    tip.style.left = Math.max(0, Math.min(1280 - tip.offsetWidth, (ir.left + ir.width / 2 - dr.left) / k - tip.offsetWidth / 2)) + "px";
+    tip.style.top = (14 - 90 * 0.42 - tip.offsetHeight - 14 + 0) + "px"; tip.style.opacity = 1;
+  };
+  mag(e);
+  dk.onpointermove = mag;
+  dk.onpointerup = dk.onpointercancel = ev => {
+    dk.onpointermove = dk.onpointerup = null; items.forEach(x => x.style.transform = ""); tip.style.opacity = 0;
+    const it = at(ev); if (ev.type === "pointerup" && it) dockPick(it.dataset.k, it);
+  };
+}, true);
+function dockPick(k, el) {
+  if (k === "home" || k === "nav" || k === "music" || k === "phone" || k === "apps") showPage(k);
+  else if (k === "dark") setDark(!darkMode);
+  else if (k === "standby") openStandBy();
+  else if (k === "bright" || k === "volume") openPop(k === "bright", el);
+  else if (k === "eq") openEq();
+}
+
+// ================================================================ pages: Home and Music slide like iOS pages; the Dock jumps
+let page = "home";
+function showPage(id, dir) {
+  if (id === page) return;
+  const from = $(page), to = $(id); page = id;
+  closePop();
+  if (dir) {           // iOS-style page slide (MainActivity.slide)
+    to.classList.add("on"); to.style.transition = "none"; to.style.transform = `translateX(${dir * 1280}px)`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      [from, to].forEach(p => p.classList.add("slide")); to.style.transition = ""; to.style.transform = "none"; from.style.transform = `translateX(${-dir * 1280 * 0.22}px)`; }));
+    setTimeout(() => { from.classList.remove("on", "slide"); to.classList.remove("slide"); from.style.transform = ""; }, 300);
+  } else { from.classList.remove("on"); to.classList.add("on"); to.style.transform = ""; }
+  if (id === "music") { lastLine = -1; }
+  if (id === "phone") renderPhone();
+  if (id === "nav") drawMap();
+}
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => showPage(b.dataset.go));
+// swipe left / right on Home or Music
+let sx = null, sy = null;
+screenEl.addEventListener("pointerdown", e => {
+  if ((page !== "home" && page !== "music") || e.target.closest(".dk, .seek, .vline, .clockbox, .bpill, .q1, .q2, .lyr, button, .tile, .app, .cc, .ov")) { sx = null; return; }
+  sx = e.clientX; sy = e.clientY;
+});
+addEventListener("pointerup", e => {
+  if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+  if (Math.abs(dx) < 80 * K() || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  if (page === "home" && dx < 0) showPage("music", 1); else if (page === "music" && dx > 0) showPage("home", -1);
+});
+
+// status bars on the other pages
+function bars() {
+  const d = new Date(); let h = d.getHours(), m = d.getMinutes(); const pm = h >= 12; h = h % 12 || 12;
+  const t = `${h}:${String(m).padStart(2, "0")} ${pm ? "PM" : "AM"}`, ds = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  document.querySelectorAll(".sbar").forEach(b => b.innerHTML = `<span class="t">${t}</span><span class="d">${ds}</span><span class="sp"></span>${btOn ? gsv("bt", "#fff") : ""}${wifiOn ? gsv("wifi", "#fff") : ""}`);
+}
+
+// ================================================================ brightness and volume: one level each, every slider follows it
+let bright = 0.85;
+const bpill = $("bpill");
+function setBright(f) {
+  bright = f; screenEl.style.filter = `brightness(${0.35 + 0.65 * f})`; $("bfill").style.width = (f * 100) + "%";
+  if (popBright === true) { $("popPct").textContent = Math.round(f * 100) + "%"; $("popCap").querySelector(".lv").style.height = (f * 100) + "%"; }
+}
+bpill.addEventListener("pointerdown", e => {
+  e.stopPropagation(); bpill.setPointerCapture(e.pointerId); bpill.classList.add("drag");
+  const tr = bpill.querySelector(".tr"), set = ev => { const r = tr.getBoundingClientRect(); setBright(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width))); };
+  set(e); bpill.onpointermove = set; bpill.onpointerup = bpill.onpointercancel = () => { bpill.onpointermove = null; bpill.classList.remove("drag"); };
+});
+let vol = 23;
+const VMAX = 40;
+function syncVol() {
+  const f = vol / VMAX;
+  document.querySelectorAll(".vline:not(.drag) .trk div").forEach(d => d.style.width = (f * 100) + "%");
+  $("volFill").style.width = (f * 100) + "%"; speaker(f);
+  if (popBright === false) { $("popPct").textContent = Math.round(f * 100) + "%"; $("popCap").querySelector(".lv").style.height = (f * 100) + "%"; }
+  if (ccEl.classList.contains("on")) { $("cc-vol").querySelector(".lvl").style.height = (f * 100) + "%"; $("volLine3").style.width = (f * 100) + "%"; }
+}
+function setVolume(f) { vol = Math.round(Math.max(0, Math.min(1, f)) * VMAX); syncVol(); }
+document.querySelectorAll("[data-vol]").forEach(v => {
+  v.innerHTML = gsv("speaker", "#fff", 0, 'class="s1"') + '<div class="trk"><div></div></div>' + gsv("speaker", "#fff", 0, 'class="s2"');
+  hdrag(v, ".trk", f => { setVolume(f); v.querySelector(".trk div").style.width = (f * 100) + "%"; });
+});
+
+// the Dock's pop-up slider (MainActivity.sliderPopup): above its button, closes 3.5 s after you let go
+let popBright = null, popT = 0;
+const pop = $("pop"), popCap = $("popCap");
+function openPop(brightness, el) {
+  if (popBright === brightness) { closePop(); return; }
+  popBright = brightness;
+  const r = el.getBoundingClientRect(), sr = screenEl.getBoundingClientRect(), x = (r.left + r.width / 2 - sr.left) / K();
+  pop.style.left = Math.max(12, Math.min(1280 - 124, x - 56)) + "px";
+  popCap.innerHTML = '<div class="lv"></div>' + gsv(brightness ? "sun" : "speaker", brightness ? "#ffc21a" : "#0a84ff");
+  $("popName").textContent = brightness ? "Brightness" : "Volume";
+  if (brightness) setBright(bright); else syncVol();
+  $("popov").style.display = "block"; pop.style.display = "flex"; requestAnimationFrame(() => pop.classList.add("on"));
+  clearTimeout(popT); popT = setTimeout(closePop, 5000);
+}
+function closePop() { if (popBright == null) return; popBright = null; pop.classList.remove("on"); $("popov").style.display = "none"; setTimeout(() => { if (popBright == null) pop.style.display = "none"; }, 230); }
+$("popov").onclick = closePop;
+popCap.addEventListener("pointerdown", e => {
+  e.stopPropagation(); popCap.setPointerCapture(e.pointerId); popCap.classList.add("drag"); clearTimeout(popT);
+  const set = ev => { const r = popCap.getBoundingClientRect(), h = popCap.offsetHeight * K(), mid = r.top + r.height / 2, f = Math.max(0, Math.min(1, 0.5 - (ev.clientY - mid) / h));
+    if (popBright) setBright(f); else setVolume(f); };
+  set(e); popCap.onpointermove = set;
+  popCap.onpointerup = popCap.onpointercancel = () => { popCap.onpointermove = null; popCap.classList.remove("drag"); popT = setTimeout(closePop, 3500); };
+});
+pop.style.display = "none";
+
+// ================================================================ StandBy (the Dock's Screensaver): a big digital clock, tap to leave
+const stby = $("stby"), sg = $("stbyCv").getContext("2d");
+let stbyOn = false;
+function drawStandBy() {
+  if (!stbyOn) return;
+  const d = new Date(); let h = d.getHours(); h = h % 12 || 12; const t = `${h}:${String(d.getMinutes()).padStart(2, "0")}`;
+  sg.clearRect(0, 0, 1280, 720);
+  let fs = 720 * 0.8; sg.font = `600 ${fs}px "InterDisplay", Inter, sans-serif`; const w = sg.measureText(t).width; if (w > 1280 * 0.92) { fs *= 1280 * 0.92 / w; sg.font = `600 ${fs}px "InterDisplay", Inter, sans-serif`; }
+  const base = 720 * 0.9, tw = sg.measureText(t).width, x = (1280 - tw) / 2, cap = fs * 0.727;
+  const gr = sg.createLinearGradient(0, base - cap, 0, base); gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, "#c9c9cf"); sg.fillStyle = gr; sg.fillText(t, x, base);
+  sg.font = `500 ${720 * 0.068}px Inter, sans-serif`; sg.fillStyle = "rgba(235,235,240,.9)";
+  sg.fillText(d.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" }) + "   " + $("temp").textContent, x + 7, Math.max(86, base - cap - 36));
+  requestAnimationFrame(drawStandBy);
+}
+function openStandBy() { stbyOn = true; stby.style.display = "block"; drawStandBy(); }
+stby.onclick = () => { stbyOn = false; stby.style.display = "none"; };
+
+// ================================================================ sheets
+function openOv(id) { const o = $(id); o.classList.add("show"); requestAnimationFrame(() => o.classList.add("on")); }
+function closeOv(id) { const o = $(id); o.classList.remove("on"); setTimeout(() => { if (!o.classList.contains("on")) o.classList.remove("show"); }, 200); }
+document.querySelectorAll(".ov").forEach(o => o.addEventListener("click", e => { if (e.target === o || e.target.closest("[data-close]")) closeOv(o.id); }));
+
+// ---- Wi-Fi / Bluetooth (ConnectSheet): status card on the left, the lists on the right
+let wifiOn = true, btOn = true, cTab = "wifi", wifiNet = "Phone", btDev = "iPhone", btSearch = 0;
+const NETS = [["Phone", 3, true, true], ["Home-5G", 3, true, true], ["Office Guest", 2, true, false], ["JioFiber-7A2C", 2, true, false], ["Airtel_Xstream", 1, true, false], ["CarHotspot", 1, false, false]];
+const DEVS = [["iPhone", "headphones", true], ["Pixel 8", "phone", true], ["JBL Flip 6", "speaker", false]];
+const NEWDEVS = ["Galaxy S24", "OnePlus 12", "Redmi Note 13"];
+function bars4(l) { return `<span class="bars">${[1, 2, 3].map(i => `<i style="height:${6 + i * 5}px" class="${l >= i ? "" : "o"}"></i>`).join("")}</span>`; }
+function renderConn() {
+  $("segWifi").classList.toggle("on", cTab === "wifi"); $("segBt").classList.toggle("on", cTab === "bt");
+  const w = cTab === "wifi", on = w ? wifiOn : btOn, cur = w ? wifiNet : btDev;
+  const status = !on ? "Off" : cur ? "Connected" : w ? "Not connected" : "On";
+  let h = `<div class="htop" id="flip"><i class="hico" style="background:${on ? "#0a84ff" : "#48484a"}">${gsv(w ? "wifi" : "bt", "#fff")}</i><div class="tx"><b>${w ? "Wi-Fi" : "Bluetooth"}</b><span class="${on && cur ? "ok" : ""}">${status}</span></div><span class="sw${on ? " on" : ""}"></span></div>`;
+  if (on && cur) h += `<div class="ccard"><div class="r"><i class="gi">${gsv(w ? "wifi" : "headphones", "#fff")}</i><div style="flex:1"><b>${cur}</b><span>● ${w ? "Connected · Internet" : "Connected · Music and calls"}</span></div>${w ? bars4(3) : ""}</div>`
+    + `<div class="btns"><i data-c="disc">Disconnect</i><i data-c="forget" style="color:#ff453a">Forget</i></div></div>`;
+  h += `<div class="note2">${!on ? (w ? "Turn on Wi-Fi to see networks." : "Turn on Bluetooth to connect your phone.") : w ? "Tap a network to join it. Long-press a saved one to forget it." : "Tap a device to connect or disconnect it."}</div>`;
+  $("hero").innerHTML = h;
+  let l = "";
+  if (on && w) {
+    const mine = NETS.filter(n => n[3]), other = NETS.filter(n => !n[3]);
+    l += `<div class="ghd">My Networks</div><div class="grp">${mine.map(n => `<div class="crow" data-n="${n[0]}"><div class="tx"><b>${n[0]}</b>${n[0] === wifiNet ? '<span style="color:#30d158">Connected</span>' : ""}</div>${n[0] === wifiNet ? '<span class="ck">✓</span>' : ""}${n[2] ? gsv("lock", "rgba(235,235,245,.6)", 16, 'style="margin-left:10px"') : ""}${bars4(n[1])}</div>`).join("")}</div>`;
+    l += `<div class="ghd">Other Networks <span class="spin"></span></div><div class="grp">${other.map(n => `<div class="crow" data-n="${n[0]}"><div class="tx"><b>${n[0]}</b></div>${n[2] ? gsv("lock", "rgba(235,235,245,.6)", 16) : ""}${bars4(n[1])}</div>`).join("")}</div>`;
+  } else if (on) {
+    l += `<div class="ghd">My Devices</div><div class="grp">${DEVS.map(d => `<div class="crow" data-d="${d[0]}"><i class="gi" style="background:${d[0] === btDev ? "#0a84ff" : "#48484a"}">${gsv(d[1], "#fff")}</i><div class="tx"><b>${d[0]}</b><span${d[0] === btDev ? ' style="color:#30d158"' : ""}>${d[0] === btDev ? "Connected" : "Not Connected"}</span></div></div>`).join("")}</div>`;
+    l += `<div class="ghd">New Devices ${btSearch ? '<span class="spin"></span>' : ""}</div><div class="grp">${NEWDEVS.map(n => `<div class="crow" data-new="${n}"><i class="gi" style="background:#48484a">${gsv("phone", "#fff")}</i><div class="tx"><b>${n}</b><span>Tap to pair</span></div></div>`).join("")}</div>`;
+  }
+  $("clist").innerHTML = l;
+  $("wifiSub").textContent = wifiOn ? (wifiNet || "Not connected") : "Off"; $("btSub").textContent = btOn ? (btDev || "On") : "Off";
+  $("wifiTile").querySelector(".dot").style.background = wifiOn ? "#0a84ff" : "rgba(255,255,255,.25)"; $("btTile").querySelector(".dot").style.background = btOn ? "#0a84ff" : "rgba(255,255,255,.25)";
+  ccState.wifi = wifiOn; ccState.bt = btOn; bars();
+}
+function openConn(t) { cTab = t; btSearch = t === "bt" ? 1 : 0; renderConn(); openOv("conn"); }
+$("segWifi").onclick = () => { cTab = "wifi"; renderConn(); }; $("segBt").onclick = () => { cTab = "bt"; renderConn(); };
+$("more").onclick = () => { closeOv("conn"); toast("Opens the unit's own " + (cTab === "wifi" ? "Wi-Fi" : "Bluetooth") + " settings"); };
+$("conn").addEventListener("click", e => {
+  if (e.target.closest("#flip")) { if (cTab === "wifi") { wifiOn = !wifiOn; if (wifiOn && !wifiNet) wifiNet = "Phone"; } else btOn = !btOn; renderConn(); return; }
+  const c = e.target.closest("[data-c]"); if (c) { if (cTab === "wifi") wifiNet = null; else btDev = null; renderConn(); return; }
+  const n = e.target.closest("[data-n]"); if (n) { wifiNet = n.dataset.n; renderConn(); return; }
+  const d = e.target.closest("[data-d]"); if (d) { btDev = btDev === d.dataset.d ? null : d.dataset.d; renderConn(); return; }
+  const nd = e.target.closest("[data-new]"); if (nd) { toast("Pairing with " + nd.dataset.new + "…"); }
+});
+$("wifiTile").onclick = () => openConn("wifi"); $("btTile").onclick = () => openConn("bt");
+
+// ---- Equalizer (EqSheet): On switch, presets, Preamp and ten bands with the curve through them, Bass Boost / Vocal Boost / Surround
+const PRESETS = ["Flat", "Bass Booster", "Vocal Booster", "Treble Booster", "Bass Reducer", "Treble Reducer", "Acoustic", "Classical", "Dance", "Deep", "Electronic", "Hip-Hop", "Jazz", "Latin", "Loudness", "Lounge", "Piano", "Pop", "R&B", "Rock", "Small Speakers", "Spoken Word"];
+const PV = { "Bass Booster": [5.5, 4.3, 3.4, 2.4, 1.2, 0, 0, 0, 0, 0], "Vocal Booster": [-1.5, -3, -3, 1.5, 3.8, 3.8, 3, 1.5, 0, -1.5], "Treble Booster": [0, 0, 0, 0, 0, 1.2, 2.4, 3.6, 4.4, 5.5],
+  "Bass Reducer": [-5.5, -4.3, -3.4, -2.4, -1.2, 0, 0, 0, 0, 0], "Treble Reducer": [0, 0, 0, 0, 0, -1.2, -2.4, -3.6, -4.4, -5.5], Acoustic: [5, 5, 4, 1, 2, 2, 3.5, 4, 3.5, 2],
+  Classical: [4.8, 3.8, 3, 2.5, -1.5, -1.5, 0, 2.2, 3.2, 3.8], Dance: [3.6, 6.6, 5, 0, 2, 3.6, 5.2, 4.6, 3.6, 0], Deep: [5, 3.5, 1.8, 1, 2.8, 2.5, 1.5, -2, -3.5, -4.6],
+  Electronic: [4.3, 3.8, 1.2, 0, -2.2, 2.2, 0.8, 1.2, 4, 4.8], "Hip-Hop": [5, 4.3, 1.5, 3, -1, -1, 1.5, -0.5, 2, 3], Jazz: [4, 3, 1.5, 2.2, -1.5, -1.5, 0, 1.5, 3, 3.8],
+  Latin: [4.5, 3, 0, 0, -1.5, -1.5, -1.5, 0, 3, 4.5], Loudness: [6, 4, 0, 0, -2, 0, -1, -5, 5, 1], Lounge: [-3, -1.5, -0.5, 1.5, 4, 2.5, 0, -1.5, 2, 1],
+  Piano: [3, 2, 0, 2.5, 3, 1.5, 3.5, 4.5, 3, 3.5], Pop: [-1.5, -1, 0, 2, 4, 4, 2, 0, -1, -1.5], "R&B": [2.6, 7, 5.6, 1.3, -2.2, -1.5, 2.3, 2.7, 3, 3.8],
+  Rock: [5, 4, 3, 1.5, -0.5, -1, 0.5, 2.5, 3.5, 4.5], "Small Speakers": [5.5, 4.3, 3.5, 2.5, 1.2, 0, -1.2, -2.4, -3.5, -4.5], "Spoken Word": [-3.5, -0.5, 0, 0.7, 3.5, 4.6, 4.8, 4.3, 2.5, 0] };
+const FREQ = ["32", "64", "125", "250", "500", "1K", "2K", "4K", "8K", "16K"];
+let eqOn = true, preset = 0, bands = Array(10).fill(0), preamp = 0, fx = [0.3, 0.2, 0.15];
+try { const s = JSON.parse(localStorage.getItem("eq") || "null"); if (s) ({ eqOn, preset, bands, preamp, fx } = s); } catch (e) {}
+function saveEq() { try { localStorage.setItem("eq", JSON.stringify({ eqOn, preset, bands, preamp, fx })); } catch (e) {} }
+$("eqIco").innerHTML = gsv("eq", "#fff", 26);
+function renderEq() {
+  $("eqSheet").classList.toggle("off", !eqOn); $("eqSw").classList.toggle("on", eqOn);
+  $("eqStat").textContent = eqOn ? "On · " + (preset >= 0 ? PRESETS[preset] : "Manual") : "Off";
+  $("presets").innerHTML = PRESETS.map((p, i) => `<i data-p="${i}" class="${i === preset ? "on" : ""}">${p}</i>`).join("");
+  $("hs").innerHTML = ["Bass Boost", "Vocal Boost", "Surround"].map((n, i) => `<div data-h="${i}"><b>${n}</b><em>${Math.round(fx[i] * 100)}%</em><div class="trk"><div style="width:${fx[i] * 100}%"></div></div></div>`).join("");
+  drawEq(); renderDocks();
+}
+const eqCv = $("eqCv"), eg = eqCv.getContext("2d");
+function eqCols() { const W2 = eqCv.width, l = 120, r = W2 - 40; return [-1, ...FREQ.map((_, i) => i)].map((i, k) => k === 0 ? 62 : l + (r - l) * i / 9); }
+function drawEq() {
+  const W2 = eqCv.width, H2 = eqCv.height, top = 34, bot = H2 - 40, mid = (top + bot) / 2, yOf = db => mid - db / 12 * (bot - top) / 2, xs = eqCols();
+  eg.clearRect(0, 0, W2, H2); eg.font = "500 15px Inter, sans-serif"; eg.textAlign = "center";
+  eg.fillStyle = "rgba(235,235,245,.45)"; ["+12 dB", "0 dB", "-12 dB"].forEach((t, i) => { eg.textAlign = "left"; eg.fillText(t, 1, [top, mid, bot][i] + 5); });
+  eg.strokeStyle = "rgba(255,255,255,.08)"; eg.lineWidth = 1; eg.beginPath(); eg.moveTo(100, mid); eg.lineTo(W2 - 10, mid); eg.stroke();
+  // the curve through the band knobs
+  const pts = bands.map((b, i) => [xs[i + 1], yOf(b)]);
+  const grd = eg.createLinearGradient(0, top, 0, bot); grd.addColorStop(0, "rgba(255,55,95,.35)"); grd.addColorStop(1, "rgba(255,55,95,0)");
+  eg.beginPath(); eg.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], mx = (x0 + x1) / 2; eg.bezierCurveTo(mx, y0, mx, y1, x1, y1); }
+  eg.strokeStyle = "#ff375f"; eg.lineWidth = 3; eg.stroke(); eg.lineTo(pts[9][0], bot); eg.lineTo(pts[0][0], bot); eg.closePath(); eg.fillStyle = grd; eg.fill();
+  // slider columns: Preamp first, then the ten bands
+  [preamp, ...bands].forEach((v, k) => {
+    const x = xs[k]; eg.strokeStyle = "rgba(255,255,255,.18)"; eg.lineWidth = 6; eg.lineCap = "round"; eg.beginPath(); eg.moveTo(x, top); eg.lineTo(x, bot); eg.stroke();
+    eg.fillStyle = "#fff"; eg.shadowColor = "rgba(0,0,0,.4)"; eg.shadowBlur = 6; eg.beginPath(); eg.arc(x, yOf(v), 13, 0, 7); eg.fill(); eg.shadowBlur = 0;
+    eg.textAlign = "center"; eg.fillStyle = k ? "rgba(235,235,245,.7)" : "#fff"; eg.fillText(k ? FREQ[k - 1] : "Preamp", x, H2 - 12);
+  });
+}
+eqCv.addEventListener("pointerdown", e => {
+  eqCv.setPointerCapture(e.pointerId);
+  const r = eqCv.getBoundingClientRect(), sx2 = eqCv.width / r.width, xs = eqCols(), x = (e.clientX - r.left) * sx2;
+  let k = 0, best = 1e9; xs.forEach((c, i) => { if (Math.abs(c - x) < best) { best = Math.abs(c - x); k = i; } });
+  const set = ev => { const y = (ev.clientY - r.top) * (eqCv.height / r.height), top = 34, bot = eqCv.height - 40, db = Math.max(-12, Math.min(12, ((top + bot) / 2 - y) / ((bot - top) / 2) * 12));
+    if (k === 0) preamp = db; else { bands[k - 1] = Math.round(db * 10) / 10; preset = -1; } $("eqStat").textContent = "On · " + (preset >= 0 ? PRESETS[preset] : "Manual"); drawEq(); };
+  set(e); eqCv.onpointermove = set; eqCv.onpointerup = () => { eqCv.onpointermove = null; document.querySelectorAll("#presets i").forEach(c => c.classList.remove("on")); saveEq(); };
+});
+$("presets").onclick = e => { const c = e.target.closest("[data-p]"); if (!c) return; preset = +c.dataset.p; bands = (PV[PRESETS[preset]] || Array(10).fill(0)).slice(); saveEq(); renderEq(); };
+$("hs").addEventListener("pointerdown", e => {
+  const el = e.target.closest("[data-h]"); if (!el) return; const i = +el.dataset.h; el.setPointerCapture(e.pointerId);
+  const set = ev => { const t = el.querySelector(".trk").getBoundingClientRect(); fx[i] = Math.max(0, Math.min(1, (ev.clientX - t.left) / t.width)); el.querySelector("em").textContent = Math.round(fx[i] * 100) + "%"; el.querySelector(".trk div").style.width = fx[i] * 100 + "%"; };
+  set(e); el.onpointermove = set; el.onpointerup = () => { el.onpointermove = null; saveEq(); };
+});
+$("eqSw").onclick = () => { eqOn = !eqOn; saveEq(); renderEq(); };
+$("eqReset").onclick = () => { preset = 0; bands = Array(10).fill(0); preamp = 0; fx = [0, 0, 0]; saveEq(); renderEq(); };
+function openEq() { renderEq(); openOv("eq"); }
+$("eqBtn").onclick = openEq;
+
+// ================================================================ Phone (PhoneScreen): Recents / Contacts, keypad; calls show the banner
+const PEOPLE = [["Maya", "+91 98765 43210", "Mobile", "10:42 AM"], ["Rahul", "+91 99887 76655", "Mobile", "Yesterday", true], ["Priya", "+91 91234 56789", "Home", "Yesterday"],
+  ["Arjun", "+91 98111 22233", "Mobile", "Sunday"], ["Neha", "+91 97654 32109", "Work", "Saturday", true], ["Service Centre", "+91 1800 200 3000", "Work", "Friday"], ["Vikram", "+91 90000 12345", "Mobile", "Thursday"]];
+let pTab = "rec";
+function renderPhone() {
+  const list = pTab === "rec" ? PEOPLE : PEOPLE.slice().sort((a, b) => a[0].localeCompare(b[0]));
+  $("prows").innerHTML = list.map(p => `<div class="prow" data-call="${p[0]}"><i class="av">${p[0][0]}</i><div class="tx${pTab === "rec" && p[4] ? " miss" : ""}"><b>${p[0]}</b><span>${pTab === "rec" ? (p[4] ? "Missed · " : "") + p[2] + " · " + p[3] : p[1]}</span></div>${gsv("phone", "#30d158")}</div>`).join("");
+  $("tabRec").classList.toggle("on", pTab === "rec"); $("tabCon").classList.toggle("on", pTab === "con"); $("psearch").style.display = pTab === "con" ? "flex" : "none";
+}
+$("tabRec").onclick = () => { pTab = "rec"; renderPhone(); }; $("tabCon").onclick = () => { pTab = "con"; renderPhone(); };
+$("prows").onclick = e => { const r = e.target.closest("[data-call]"); if (r) { const p = PEOPLE.find(q => q[0] === r.dataset.call); dialOut(p[0], p[1]); } };
+const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"], SUBS = ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "", "+", ""];
+$("keys").innerHTML = KEYS.map((k, i) => `<div class="key" data-k="${k}"><b>${k}</b><span>${SUBS[i]}</span></div>`).join("");
+$("keys").onclick = e => { const k = e.target.closest("[data-k]"); if (k) $("number").textContent += k.dataset.k; };
+let delHold = 0;
+$("del").onpointerdown = () => { delHold = setTimeout(() => { $("number").textContent = ""; delHold = 0; }, 550); };
+$("del").onpointerup = () => { if (delHold) { clearTimeout(delHold); const n = $("number"); n.textContent = n.textContent.slice(0, -1); } };
+$("dial").innerHTML = gsv("phone", "#fff", 30);
+$("dial").onclick = () => { const n = $("number").textContent; if (!n) { $("number").textContent = PEOPLE[0][1].replace(/ /g, ""); return; } const p = PEOPLE.find(q => q[1].replace(/ /g, "") === n); dialOut(p ? p[0] : n, n); };
+
+// ================================================================ Navigation (NavScreen): the map, Where to?, a route with CarPlay's green turn card
+const mapCv = $("map"), mg = mapCv.getContext("2d");
+let route = null, routeT = 0;
+const PLACES = [["Mall Road", "Shimla", 9.4, 18], ["Kufri", "Shimla", 16.2, 31], ["ISBT Tutikandi", "Shimla", 4.1, 11], ["Jakhoo Temple", "Shimla", 6.8, 17], ["Home", "Sanjauli", 3.2, 9]];
+const roads = (() => { const r = []; let s = 7; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 26; i++) { const p = [[rnd() * 900 - 100, rnd() * 600 - 60]]; let a = rnd() * 6.28; for (let k = 0; k < 9; k++) { a += (rnd() - 0.5) * 0.9; const q = p[p.length - 1]; p.push([q[0] + Math.cos(a) * 60, q[1] + Math.sin(a) * 60]); } r.push([p, i < 5 ? 9 : i < 12 ? 6 : 3.5]); }
+  return r; })();
+function drawMap() {
+  const w = mapCv.width, h = mapCv.height, nightMap = night || darkMode, t = performance.now() / 1000;
+  mg.fillStyle = nightMap ? "#1d2027" : "#ece8df"; mg.fillRect(0, 0, w, h);
+  mg.fillStyle = nightMap ? "#1f3326" : "#cfe6c4"; [[120, 330, 90], [560, 90, 70], [640, 380, 60]].forEach(([x, y, r]) => { mg.beginPath(); mg.ellipse(x, y, r * 1.4, r, 0.4, 0, 7); mg.fill(); });
+  mg.fillStyle = nightMap ? "#1b2a3c" : "#aad3f0"; mg.beginPath(); mg.moveTo(-10, 60); mg.bezierCurveTo(200, 20, 260, 150, 420, 110); mg.lineTo(430, 140); mg.bezierCurveTo(270, 185, 190, 70, -10, 100); mg.fill();
+  mg.lineCap = "round"; mg.lineJoin = "round";
+  roads.forEach(([p, wd]) => { mg.strokeStyle = nightMap ? (wd > 8 ? "#59606e" : "#3b404b") : (wd > 8 ? "#ffd98a" : "#ffffff"); mg.lineWidth = wd; mg.beginPath(); p.forEach((q, i) => i ? mg.lineTo(q[0], q[1]) : mg.moveTo(q[0], q[1])); mg.stroke(); });
+  const me = [w * 0.42, h * 0.7];
+  if (route) {
+    const p = route.path, done = Math.min(1, (performance.now() - routeT) / (route.min * 60000 / 12));
+    mg.strokeStyle = "#0a84ff"; mg.lineWidth = 11; mg.shadowColor = "rgba(10,132,255,.5)"; mg.shadowBlur = 6; mg.beginPath(); p.forEach((q, i) => i ? mg.lineTo(q[0], q[1]) : mg.moveTo(q[0], q[1])); mg.stroke(); mg.shadowBlur = 0;
+    const e = p[p.length - 1]; mg.fillStyle = "#ff3b30"; mg.beginPath(); mg.arc(e[0], e[1] - 18, 13, 0, 7); mg.fill(); mg.beginPath(); mg.moveTo(e[0] - 7, e[1] - 12); mg.lineTo(e[0], e[1]); mg.lineTo(e[0] + 7, e[1] - 12); mg.fill();
+    mg.fillStyle = "#fff"; mg.beginPath(); mg.arc(e[0], e[1] - 18, 5, 0, 7); mg.fill();
+  }
+  // you: a blue puck with a heading beam
+  const bg = mg.createRadialGradient(me[0], me[1], 4, me[0], me[1] - 30, 70); bg.addColorStop(0, "rgba(10,132,255,.45)"); bg.addColorStop(1, "rgba(10,132,255,0)");
+  mg.fillStyle = bg; mg.beginPath(); mg.moveTo(me[0], me[1]); mg.arc(me[0], me[1], 70, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); mg.closePath(); mg.fill();
+  mg.fillStyle = "#fff"; mg.beginPath(); mg.arc(me[0], me[1], 14, 0, 7); mg.fill(); mg.fillStyle = "#0a84ff"; mg.beginPath(); mg.arc(me[0], me[1], 10 + Math.sin(t * 3) * 0.8, 0, 7); mg.fill();
+}
+function turnArrow() {
+  return '<path d="M38 108V62a14 14 0 0 1 14-14h30" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M76 26l26 22-26 22z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>';
+}
+function startRoute(p) {
+  const w = mapCv.width, h = mapCv.height, me = [w * 0.42, h * 0.7];
+  route = { name: p[0], km: p[2], min: p[3], left: 400, path: [me, [me[0], h * 0.45], [w * 0.62, h * 0.42], [w * 0.7, h * 0.22], [w * 0.82, h * 0.16]] };
+  routeT = performance.now(); $("arrow").innerHTML = turnArrow(); $("turn").classList.add("go"); $("sum").style.display = "flex"; $("whereBtn").style.display = "none";
+  updRoute(); drawMap(); closeOv("where");
+}
+function updRoute() {
+  if (!route) return;
+  const eta = new Date(Date.now() + route.min * 60000);
+  $("sumT").textContent = route.name; $("sumS").textContent = `${route.min} min · ${route.km.toFixed(1)} km · ${eta.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+  $("dist").textContent = route.left >= 1000 ? (route.left / 1000).toFixed(1) + " km" : Math.max(0, Math.round(route.left / 10) * 10) + " m";
+  $("road").textContent = route.left > 0 ? `Turn right onto ${route.name === "Mall Road" ? "The Ridge" : "Cart Road"}` : "Arriving at " + route.name;
+}
+function endRoute() { route = null; $("turn").classList.remove("go"); $("sum").style.display = "none"; $("whereBtn").style.display = ""; drawMap(); }
+$("endBtn").onclick = e => { e.stopPropagation(); endRoute(); };
+$("whereBtn").onclick = $("sum").onclick = () => { $("places").innerHTML = PLACES.map((p, i) => `<div class="crow" data-pl="${i}"><i class="gi" style="background:#ff3b30">${gsv("pin", "#fff")}</i><div class="tx"><b>${p[0]}</b><span>${p[1]}</span></div><span class="dim" style="font-size:17px">${p[2]} km</span></div>`).join(""); openOv("where"); };
+$("places").onclick = e => { const r = e.target.closest("[data-pl]"); if (r) startRoute(PLACES[+r.dataset.pl]); };
+$("gmaps").onclick = () => toast("Opens Google Maps with Glass Home's turn card and music beside it");
+setInterval(() => {
+  const kmh = Math.round(42 + 10 * Math.sin(Date.now() / 4000)); $("spd2").textContent = kmh;
+  if (route) { route.left -= kmh / 3.6 * 0.1 * 3; if (route.left < -60) route.left = 900; updRoute(); }
+  if (page === "nav") drawMap();
+}, 100);
+
+
+// ================================================================ music (made-up songs, art drawn here)
 const SONGS = [
   { t: "Glass Road", a: "The Night Drives", c: ["#ff4fa3", "#2f6bff", "#0a0f2e"], dur: 182,
     lyr: [[0, "♪"], [6, "Headlights writing on the open road"], [12, "Every mile a line I never wrote"], [18, "City's fading in the rear-view glass"], [24, "Hold the wheel and let the moment pass"],
@@ -679,8 +1494,17 @@ const SONGS = [
   { t: "Neon After Midnight", a: "City Lights", c: ["#ffb347", "#ff3d7f", "#1c1020"], dur: 194,
     lyr: [[0, "♪"], [4, "Neon bleeding on the wet street"], [10, "Bassline moving with my heartbeat"], [16, "Every signal turning green for me"], [22, "After midnight, we are free"],
           [29, "Keep on rolling, don't look back"], [35, "Chrome and thunder on the track"], [41, "Stars are hiding, sky is black"], [47, "Keep on rolling, don't look back"], [54, "♪"]] },
+  { t: "Pine Valley Morning", a: "Hill Station", c: ["#9be15d", "#00b8a9", "#06201a"], dur: 176,
+    lyr: [[0, "♪"], [5, "Sun comes climbing over the ridge"], [11, "Mist is sleeping under the bridge"], [17, "Kettle singing, windows wide"], [23, "Whole wide valley right outside"],
+          [30, "Morning, carry me along"], [36, "Every turn a little song"], [42, "Morning, carry me along"], [49, "♪"]] },
+  { t: "Tail Lights", a: "The Night Drives", c: ["#ff5e62", "#ff9966", "#1e0a0a"], dur: 199,
+    lyr: [[0, "♪"], [6, "Red lines running down the hill"], [12, "Engine humming, night is still"], [18, "Follow me where the road bends"], [24, "Every journey never ends"],
+          [31, "Tail lights, tail lights"], [37, "Painting the dark in two"], [43, "Tail lights, tail lights"], [49, "Leading me back to you"], [56, "♪"]] },
+  { t: "Blue Hour", a: "Coastline", c: ["#4facfe", "#8e7dff", "#070b24"], dur: 211,
+    lyr: [[0, "♪"], [5, "Sky turns blue before the night"], [11, "Harbour glowing, soft and bright"], [17, "Waves are counting out the time"], [23, "Every beat a little rhyme"],
+          [30, "Hold on to the blue hour"], [36, "Hold on to the blue hour"], [42, "Before the stars come out"], [49, "♪"]] },
 ];
-let si = 0, playing = true, pos = 0;
+let si = 0, playing = true, pos = 0, lastLine = -1, line3Drag = false, seekDrag = false;
 function drawArt(cv, s) {
   const g = cv.getContext("2d"), w = cv.width, h = cv.height;
   g.fillStyle = s.c[2]; g.fillRect(0, 0, w, h);
@@ -690,77 +1514,130 @@ function drawArt(cv, s) {
   for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(w * 0.5, h * 0.62, w * (0.12 + i * 0.07), Math.PI, 2 * Math.PI); g.stroke(); }
   g.fillStyle = "rgba(255,255,255,.92)"; g.font = `700 ${w * 0.075}px Inter, sans-serif`; g.fillText(s.t.toUpperCase(), w * 0.07, h * 0.15);
 }
+const artCache = {};
+function artURL(s) { if (!artCache[s.t]) { const c = document.createElement("canvas"); c.width = c.height = 96; drawArt(c, s); artCache[s.t] = c.toDataURL(); } return artCache[s.t]; }
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+// Up Next: the songs after this one (the home card shows up to 10, Now Playing up to 40)
+function renderQueue() {
+  const next = []; for (let k = 1; k < SONGS.length; k++) next.push((si + k) % SONGS.length);
+  const row = i => `<div class="qr" data-song="${i}"><img src="${artURL(SONGS[i])}" alt=""><div class="tx"><b>${SONGS[i].t}</b><span>${SONGS[i].a}</span></div></div>`;
+  $("q1").innerHTML = next.map(row).join(""); $("q2").innerHTML = next.map(row).join("");
+}
+document.addEventListener("click", e => { const r = e.target.closest(".qr[data-song]"); if (r) { loadSong(+r.dataset.song); setPlay(true); } });
+let meshCols = null;
 function loadSong(i) {
   si = (i + SONGS.length) % SONGS.length; pos = 0; const s = SONGS[si];
-  ["title", "title2"].forEach(id => document.getElementById(id).textContent = s.t);
-  ["artist", "artist2"].forEach(id => document.getElementById(id).textContent = s.a);
-  drawArt(document.getElementById("art"), s); drawArt(document.getElementById("art2"), s);
-  songWall = artWall(document.getElementById("art2")); themeBg();
-  document.getElementById("npbg").style.backgroundImage = `url(${document.getElementById("art2").toDataURL()})`;
-  document.getElementById("lines").innerHTML = s.lyr.map(([t, l], k) => `<p class="line" data-k="${k}">${l}</p>`).join("");
-  lastLine = -1;
+  ["title", "title2", "t4"].forEach(id => $(id).textContent = s.t);
+  ["artist", "artist2", "a4"].forEach(id => $(id).textContent = s.a);
+  ["art", "art2", "art4"].forEach(id => drawArt($(id), s));
+  songWall = artWall($("art2")); themeBg();
+  meshCols = s.c;
+  $("lines").innerHTML = s.lyr.map(([t, l], k) => `<p class="line" data-k="${k}">${l}</p>`).join("");
+  lastLine = -1; renderQueue();
+  if (typeof ccRender === "function" && ccEl.classList.contains("on")) ccRender();
 }
-function setPlay(p) { playing = p; themeBg(); document.querySelectorAll(".pp").forEach(e => e.innerHTML = p ? '<rect x="6" y="5" width="4" height="14" rx="1" fill="#111"/><rect x="14" y="5" width="4" height="14" rx="1" fill="#111"/>' : '<path d="M7 5l12 7-12 7z" fill="#111"/>'); }
+const PLAY = '<svg width="28" height="28" viewBox="0 0 24 24">' + GL.play.replace(/="C"/g, '="#0b1a20"') + "</svg>", PAUSE = '<svg width="24" height="24" viewBox="0 0 24 24">' + GL.pause.replace(/="C"/g, '="#0b1a20"') + "</svg>";
+function setPlay(p) {
+  playing = p; themeBg();
+  document.querySelectorAll('.disc[data-act="play"], .rg.play').forEach(b => b.innerHTML = p ? PAUSE : PLAY);
+  $("pp2").innerHTML = gsv(p ? "pause" : "play", "#fff", 46);
+  $("eqbars").classList.toggle("off", !p);
+}
+document.querySelectorAll('[data-act="prev"]:not(.chip)').forEach(b => { if (!b.innerHTML) b.innerHTML = gsv("prev", "#fff", b.classList.contains("rg") ? 24 : 36); });
+document.querySelectorAll('[data-act="next"]:not(.chip)').forEach(b => { if (!b.innerHTML) b.innerHTML = gsv("next", "#fff", b.classList.contains("rg") ? 24 : 36); });
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return; e.stopPropagation();
   const a = b.dataset.act; if (a === "play") setPlay(!playing); else if (a === "next") loadSong(si + 1); else if (a === "prev") pos > 3 ? pos = 0 : loadSong(si - 1);
 }, true);
-let lastLine = -1, line3Drag = false;
+function showPos() {
+  const s = SONGS[si], f = pos / s.dur;
+  ["seek1", "seek2"].forEach(id => { if (!$(id).classList.contains("drag")) $(id).querySelector(".trk div").style.width = (f * 100) + "%"; });
+  if (!line3Drag) $("prog3").style.width = (f * 100) + "%";
+  ["pos", "pos2", "pos3"].forEach(id => $(id).textContent = fmt(pos));
+  ["rem", "rem2", "rem3"].forEach(id => $(id).textContent = "-" + fmt(s.dur - pos));
+}
 function musicTick() {
   const s = SONGS[si];
   if (playing) { pos += 0.25; if (pos >= Math.min(s.dur, s.lyr[s.lyr.length - 1][0] + 8)) loadSong(si + 1); }
-  const f = pos / s.dur;
-  ["prog", "prog2"].forEach(id => document.getElementById(id).style.width = (f * 100) + "%");
-  if (!line3Drag) document.getElementById("prog3").style.width = (f * 100) + "%";
-  ["pos", "pos2", "pos3"].forEach(id => document.getElementById(id).textContent = fmt(pos));
-  ["rem", "rem2", "rem3"].forEach(id => document.getElementById(id).textContent = "-" + fmt(s.dur - pos));
+  showPos();
   let k = 0; s.lyr.forEach(([t], i) => { if (pos >= t) k = i; });
-  if (k !== lastLine) {
+  if (k !== lastLine && page === "music") {
     lastLine = k;
     const lines = document.querySelectorAll("#lines .line");
     lines.forEach((l, i) => { l.classList.toggle("now", i === k); l.classList.toggle("past", i < k); });
-    const cur = lines[k]; if (cur) document.getElementById("lines").style.transform = `translateY(${260 - cur.offsetTop}px)`;
+    const cur = lines[k], box = document.querySelector(".lyr"); if (cur) $("lines").style.transform = `translateY(${box.offsetHeight * 0.38 - cur.offsetTop}px)`;
   }
 }
 setInterval(musicTick, 250);
-document.getElementById("lines").onclick = e => { const l = e.target.closest(".line"); if (l) { pos = SONGS[si].lyr[+l.dataset.k][0]; setPlay(true); } };
-const np = document.getElementById("np"), home = document.getElementById("home");
-function openNP(on) { np.classList.toggle("on", on); home.style.display = on ? "none" : ""; lastLine = -1; }
-document.getElementById("card").onclick = () => openNP(true);
-document.getElementById("npClose").onclick = () => openNP(false);
-document.getElementById("lyrBtn").onclick = () => openNP(!np.classList.contains("on"));
+$("lines").onclick = e => { const l = e.target.closest(".line"); if (l) { pos = SONGS[si].lyr[+l.dataset.k][0]; setPlay(true); lastLine = -1; } };
+// drag the song's line to move through the song: the home card's and Now Playing's (ProgressLine)
+["seek1", "seek2"].forEach(id => hdrag($(id), ".trk", f => { $(id).querySelector(".trk div").style.width = (f * 100) + "%"; $(id === "seek1" ? "pos" : "pos2").textContent = fmt(f * SONGS[si].dur); },
+  f => { pos = f * SONGS[si].dur; lastLine = -1; showPos(); }));
+$("mtop").onclick = () => showPage("music");
+$("art4").onclick = () => showPage("music");
+function openNP(on) { showPage(on ? "music" : "home"); }
+// Now Playing: tap the cover to play / pause, swipe it for next / previous
+let cx1 = null;
+$("art2").addEventListener("pointerdown", e => { e.stopPropagation(); cx1 = e.clientX; });
+$("art2").addEventListener("pointerup", e => { if (cx1 == null) return; const dx = (e.clientX - cx1) / K(); cx1 = null; if (dx < -50) loadSong(si + 1); else if (dx > 50) loadSong(si - 1); else setPlay(!playing); });
+// two views: cover, lyrics and Up Next together, or the lyrics alone; See All opens Up Next wide in two columns
+const stage = $("stage");
+function setView(lyrOnly) { stage.classList.toggle("lyrOnly", lyrOnly); stage.classList.remove("big"); $("seeAll").textContent = "See All"; $("swAll").classList.toggle("on", !lyrOnly); $("swLyr").classList.toggle("on", lyrOnly); lastLine = -1; }
+$("swAll").innerHTML = gsv("grid", "#fff"); $("swLyr").innerHTML = gsv("quote", "#fff");
+$("swAll").onclick = () => setView(false); $("swLyr").onclick = () => setView(true);
+$("seeAll").onclick = () => { const big = !stage.classList.contains("big"); stage.classList.toggle("big", big); $("seeAll").textContent = big ? "Less" : "See All"; };
+const SCRIPTS = [["Aa", "English letters"], ["अ", "हिंदी (Hindi)"], ["Orig", "Original"]];
+let script = 0;
+$("scriptBtn").onclick = () => { script = (script + 1) % 3; $("scriptBtn").innerHTML = "Lyrics&nbsp; " + SCRIPTS[script][0]; toast("Lyrics: " + SCRIPTS[script][1]); };
+$("openApp").onclick = () => toast("Opens the music app on the phone");
+// Apple Music style background: the cover's colours, slowly moving (Mesh.Bg)
+const mesh = $("mesh"), mz = mesh.getContext("2d");
+function drawMesh(now) {
+  if (page === "music" && meshCols) {
+    const w = mesh.width, h = mesh.height, t = now / 1000;
+    mz.fillStyle = meshCols[2]; mz.fillRect(0, 0, w, h);
+    [[0.25 + 0.12 * Math.sin(t * 0.21), 0.3 + 0.15 * Math.cos(t * 0.17), meshCols[0]], [0.75 + 0.1 * Math.cos(t * 0.19), 0.65 + 0.12 * Math.sin(t * 0.23), meshCols[1]],
+     [0.5 + 0.2 * Math.sin(t * 0.13), 0.9, meshCols[0]], [0.9, 0.1 + 0.1 * Math.sin(t * 0.27), meshCols[1]]].forEach(([x, y, c]) => {
+      const rg = mz.createRadialGradient(x * w, y * h, 0, x * w, y * h, w * 0.6); rg.addColorStop(0, c + "cc"); rg.addColorStop(1, c + "00"); mz.fillStyle = rg; mz.fillRect(0, 0, w, h); });
+    mz.fillStyle = darkMode ? "rgba(0,0,0,.45)" : "rgba(0,0,0,.28)"; mz.fillRect(0, 0, w, h);
+  }
+  requestAnimationFrame(drawMesh);
+}
+requestAnimationFrame(drawMesh);
 
-// ---------------------------------------------------------------- volume: the Tahoe glass card, speaker waves follow the level
-let vol = 23, volTimer = 0;
-const hud = document.getElementById("hud");
+// ================================================================ volume: the Tahoe glass card, speaker waves follow the level
+let volTimer = 0;
+const hud = $("hud");
 function speaker(f) {
   const waves = f <= 0 ? 0 : f < 0.34 ? 1 : f < 0.67 ? 2 : 3;
   let s = '<path fill="currentColor" d="M10 32h12l16-14q3-2 3 2v44q0 4-3 2L22 52H10q-3 0-3-3V35q0-3 3-3z"/>';
   for (let i = 0; i < 3; i++) { const r = 14 + 12 * i; s += `<path d="M${46 + r * Math.cos(-0.73)} ${42 + r * Math.sin(-0.73)} A${r} ${r} 0 0 1 ${46 + r * Math.cos(0.73)} ${42 + r * Math.sin(0.73)}" stroke="currentColor" stroke-width="5.5" fill="none" stroke-linecap="round" style="opacity:${i < waves ? 1 : 0};transition:opacity .18s"/>`; }
   if (f <= 0) s += '<path d="M10 12l58 60" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>';
-  document.getElementById("spk").innerHTML = s;
+  $("spk").innerHTML = s;
 }
+// the steering-wheel keys: the unit's volume changes and the glass card drops in
 function volume(d) {
-  vol = Math.max(0, Math.min(40, vol + d));
-  document.getElementById("volFill").style.width = (vol / 40 * 100) + "%"; speaker(vol / 40);
+  vol = Math.max(0, Math.min(VMAX, vol + d)); syncVol();
   hud.classList.add("on"); clearTimeout(volTimer); volTimer = setTimeout(() => hud.classList.remove("on"), 2600);
 }
-document.getElementById("volUp").onclick = () => volume(+2);
-document.getElementById("volDown").onclick = () => volume(-2);
+$("volUp").onclick = () => volume(+2);
+$("volDown").onclick = () => volume(-2);
 hud.querySelector(".track").addEventListener("pointerdown", e => {
-  const t = e.currentTarget, set = ev => { const r = t.getBoundingClientRect(); vol = Math.round(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * 40); volume(0); };
+  const t = e.currentTarget, set = ev => { const r = t.getBoundingClientRect(); vol = Math.round(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * VMAX); volume(0); };
   set(e); t.setPointerCapture(e.pointerId); t.onpointermove = set; t.onpointerup = () => t.onpointermove = null;
 });
 
-// ---------------------------------------------------------------- call: a banner at the top, never the whole screen
-const call = document.getElementById("call"); let callT = 0, callTimer = 0;
-document.getElementById("callBtn").onclick = () => {
-  document.getElementById("callSub").textContent = "Incoming call · +91 98765 43210"; document.getElementById("accept").style.display = ""; call.classList.add("on"); };
-document.getElementById("accept").onclick = () => {
-  document.getElementById("accept").style.display = "none"; callT = 0; clearInterval(callTimer);
-  callTimer = setInterval(() => document.getElementById("callSub").textContent = fmt(++callT), 1000); document.getElementById("callSub").textContent = "0:00"; };
-document.getElementById("decline").onclick = () => { clearInterval(callTimer); document.getElementById("callSub").textContent = "Call ended"; setTimeout(() => call.classList.remove("on"), 900); };
+// ================================================================ calls: a banner at the top, never the whole screen (TopBanner)
+const call = $("call"); let callT = 0, callTimer = 0;
+function banner(name, sub, incoming) {
+  clearInterval(callTimer); $("callName").textContent = name; $("callAv").textContent = name.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase() || "#";
+  $("callSub").textContent = sub; $("accept").style.display = incoming ? "" : "none"; call.classList.add("on");
+}
+function talking() { $("accept").style.display = "none"; callT = 0; clearInterval(callTimer); $("callSub").textContent = "0:00"; callTimer = setInterval(() => $("callSub").textContent = fmt(++callT), 1000); }
+function dialOut(name, number) { banner(name, "Calling… · " + number, false); callTimer = setTimeout(talking, 2600); }
+$("callBtn").onclick = () => banner("Maya", "Incoming call · +91 98765 43210", true);
+$("accept").onclick = talking;
+$("decline").onclick = () => { clearInterval(callTimer); clearTimeout(callTimer); $("callSub").textContent = "Call ended"; setTimeout(() => call.classList.remove("on"), 900); };
 
 // ---------------------------------------------------------------- Control Center (same layout as ControlCenter.java: 6 x 4 cells of 112, gaps of 20)
 const G = {
@@ -812,7 +1689,7 @@ ccg.innerHTML = CC.map(([id, kind, gl, tint, r, c, cs, rs, name]) => {
   return `<div class="g circ" id="cc-${id}" style="${pos}" title="${name}"></div>`;
 }).join("");
 function ccRender() {
-  ccState.dark = night;
+  ccState.dark = darkMode;
   CC.forEach(([id, kind, gl, tint, r, c, cs, rs, name, status]) => {
     const el = document.getElementById("cc-" + id), on = !!ccState[id];
     if (kind === "pill") { el.classList.toggle("white", on); el.querySelector(".ic").innerHTML = gsvg(gl, on ? tint : "#fff");
@@ -820,12 +1697,12 @@ function ccRender() {
     if (kind === "circ") { el.classList.toggle("white", on); el.innerHTML = gsvg(gl, on ? tint : "#fff"); }
   });
   document.querySelector("#cc-bright .lvl").style.height = (bright * 100) + "%";
-  document.querySelector("#cc-vol .lvl").style.height = (vol / 40 * 100) + "%";
+  document.querySelector("#cc-vol .lvl").style.height = (vol / VMAX * 100) + "%";
   const s = SONGS[si]; document.getElementById("t3").textContent = s.t; document.getElementById("a3").textContent = s.a;
   drawArt(document.getElementById("art3"), s);
   document.getElementById("art3").style.transform = playing ? "none" : "scale(.86)";
   document.getElementById("wave3").classList.toggle("off", !playing);
-  document.getElementById("volLine3").style.width = (vol / 40 * 100) + "%";
+  document.getElementById("volLine3").style.width = (vol / VMAX * 100) + "%";
   document.getElementById("pp3").innerHTML = playing ? '<svg width="32" height="32" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="#fff"/><rect x="14" y="5" width="4" height="14" rx="1" fill="#fff"/></svg>'
     : `<svg width="32" height="32" viewBox="0 0 24 24">${G.play.replace(/="C"/g, '="#fff"')}</svg>`;
 }
@@ -840,11 +1717,16 @@ ccEl.addEventListener("click", e => {
   if (e.target === ccEl) return openCC(false);                       // tap the blurred part: close
   const el = e.target.closest(".g"); if (!el || e.target.closest("[data-act]")) { setTimeout(ccRender, 0); return; }
   if (e.target.closest(".line3, .vol3")) return;                     // dragged, not tapped
-  if (e.target.closest(".out3")) { openCC(false); return; }          // the unit opens its Bluetooth sheet here
+  if (e.target.closest(".out3")) { openCC(false); openConn("bt"); return; }          // the unit opens its Bluetooth sheet here
   const id = el.id.slice(3);
-  if (id === "np" || id === "lyrics") { openCC(false); openNP(true); return; }
-  if (id === "navp" || id === "settings" || id === "phone" || id === "standby") { openCC(false); return; }
-  if (id === "dark") { setNight(!night); } else if (["wifi", "bt", "gps", "autonight", "eqb"].includes(id)) ccState[id] = !ccState[id];
+  if (id === "np") { openCC(false); showPage("music"); return; }
+  if (id === "lyrics") { openCC(false); showPage("music"); setView(true); return; }
+  if (id === "wifi" || id === "bt") { openCC(false); openConn(id); return; }
+  if (id === "eqb") { openCC(false); openEq(); return; }
+  if (id === "standby") { openCC(false); openStandBy(); return; }
+  if (id === "navp" || id === "phone") { openCC(false); showPage(id === "navp" ? "nav" : "phone"); return; }
+  if (id === "settings") { openCC(false); toast("Opens Appearance and the other settings"); return; }
+  if (id === "dark") { setDark(!darkMode); } else if (["gps", "autonight"].includes(id)) ccState[id] = !ccState[id];
   ccRender();
 });
 // sliders grow while you drag them (the capsules 14%, the volume line 10%, the song line 8%) and spring back after
@@ -865,7 +1747,7 @@ function lineDrag(el, apply, done) {
     el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; el.classList.remove("drag"); if (done) done(); };
   });
 }
-const setVol = f => { vol = Math.round(f * 40); document.getElementById("volFill").style.width = (vol / 40 * 100) + "%"; speaker(vol / 40); };
+const setVol = f => setVolume(f);
 capDrag("bright", f => setBright(f));
 capDrag("vol", setVol);
 lineDrag(document.getElementById("vol3"), f => { setVol(f); ccRender(); });
@@ -879,17 +1761,25 @@ screenEl.addEventListener("pointerdown", e => { const r = screenEl.getBoundingCl
 addEventListener("pointerup", e => { if (swipeY == null) return; const d = e.clientY - swipeY, k = screenEl.getBoundingClientRect().height / 720; swipeY = null;
   if (d > 60 * k && !ccEl.classList.contains("on")) openCC(true); else if (d < -70 * k && ccEl.classList.contains("on")) openCC(false); });
 
+// ---------------------------------------------------------------- the weather's long-press: preview each effect in turn (as on the unit)
+let wxHold = 0;
+$("wxBox").addEventListener("pointerdown", () => { wxHold = setTimeout(() => { setWx((WX.indexOf(wx) + 1) % WX.length); toast("Weather effect: " + wx); }, 550); });
+["pointerup", "pointerleave", "pointercancel"].forEach(ev => $("wxBox").addEventListener(ev, () => clearTimeout(wxHold)));
+$("darkBtn").onclick = () => setDark(!darkMode);
+
 // ---------------------------------------------------------------- keys
 addEventListener("keydown", e => {
   if (e.key === "ArrowRight") setWx((WX.indexOf(wx) + 1) % WX.length);
   else if (e.key === "ArrowLeft") setWx((WX.indexOf(wx) + WX.length - 1) % WX.length);
   else if (e.key === "ArrowUp") volume(+1); else if (e.key === "ArrowDown") volume(-1);
-  else if (e.key === " ") setPlay(!playing); else if (e.key.toLowerCase() === "c") openCC(!ccEl.classList.contains("on")); else if (e.key.toLowerCase() === "l") openNP(!np.classList.contains("on")); else return;
+  else if (e.key === " ") setPlay(!playing); else if (e.key.toLowerCase() === "c") openCC(!ccEl.classList.contains("on"));
+  else if (e.key.toLowerCase() === "l") showPage(page === "music" ? "home" : "music"); else if (e.key.toLowerCase() === "d") setDark(!darkMode); else return;
   e.preventDefault();
 });
 
 // start
-loadSong(0); setPlay(true); setNight(false); setWx(WX.indexOf("Rain")); speaker(vol / 40); setBright(bright);
+setDark(darkMode); loadSong(0); setPlay(true); setNight(false); setWx(WX.indexOf("Rain")); syncVol(); setBright(bright);
+renderConn(); renderPhone(); bars(); setInterval(bars, 10000); drawMap();
 requestAnimationFrame(frame);
 </script>
 </body>
