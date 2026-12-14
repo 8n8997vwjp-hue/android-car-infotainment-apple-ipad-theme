@@ -210,8 +210,13 @@ final class MusicUi {
         int glyph = Glyphs.SPEAKER;                 // SUN for the brightness slider
         int tint;                                   // Control Center: the symbol's own colour (yellow sun, blue speaker); 0 = grey/white
         View zoomView;                              // what grows while dragged (the glass capsule around it); null = the slider itself
+        /** Other sliders for the same volume (the home music card): they follow every level this one is given. */
+        java.util.List<VolumeSlider> twins;
         void setListener(Listener l) { listener = l; }
-        void set(float f) { if (!dragging) { level = clamp(f); invalidate(); } }
+        void set(float f) {
+            if (!dragging) { level = clamp(f); invalidate(); }
+            if (twins != null) for (VolumeSlider t : twins) if (t != this) t.set(f);
+        }
         float level() { return level; }
         private float barLeft() { return getHeight() * 1.1f; }
         private float barRight() { return getWidth() - getHeight() * 1.2f; }

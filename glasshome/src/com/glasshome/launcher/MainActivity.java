@@ -311,6 +311,8 @@ public class MainActivity extends Activity {
     private boolean shownDark;
     private ImageView artView;
     private ProgressLine progress;
+    /** The volume lines on the home music cards; they follow the Now Playing slider (MusicUi.VolumeSlider.twins). */
+    private final List<MusicUi.VolumeSlider> cardVols = new ArrayList<>();
     private LinearLayout centerGrid;
     private GridView grid;
     private AppLibrary library;
@@ -2016,9 +2018,11 @@ public class MainActivity extends Activity {
             mid.addView(queueScroll1, new LinearLayout.LayoutParams(-1, Ui.dp(168)));   // three rows show, scroll for the rest
             music.addView(mid, new LinearLayout.LayoutParams(-1, -2));
         }
+        // the song's line: still a thin 5dp bar, but a 21dp strip to grab; drag to move through the song
         progress = new ProgressLine(this);
-        LinearLayout.LayoutParams prl = new LinearLayout.LayoutParams(-1, Ui.dp(5));
-        prl.topMargin = Ui.dp(8);
+        progress.setPadding(0, Ui.dp(8), 0, Ui.dp(8));
+        progress.seek = new ProgressLine.Seek() { @Override public void to(float fr) { seekSong(fr); } };
+        LinearLayout.LayoutParams prl = new LinearLayout.LayoutParams(-1, Ui.dp(21));
         music.addView(progress, prl);
         LinearLayout times = new LinearLayout(this);
         elapsed1 = Ui.text(this, 13, Ui.DIM, Ui.REG);
@@ -2027,7 +2031,6 @@ public class MainActivity extends Activity {
         times.addView(new View(this), lp(0, 1, 1));
         times.addView(total1);
         LinearLayout.LayoutParams tml = new LinearLayout.LayoutParams(-1, -2);
-        tml.topMargin = Ui.dp(6);
         music.addView(times, tml);
         LinearLayout ctr = new LinearLayout(this);
         ctr.setGravity(Gravity.CENTER_VERTICAL);
@@ -2057,7 +2060,50 @@ public class MainActivity extends Activity {
         next.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { media(2); } });
         top.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { showMusicScreen(); } });
 
+        // volume, same as Now Playing: small speaker - line - big speaker on a glass pill; grows under the finger
+        FrameLayout volPill = new FrameLayout(this);
+        volPill.setBackground(new Ui.Glass(Ui.dp(22), 0x26FFFFFF));
+        volPill.setClipChildren(false);
+        final MusicUi.VolumeSlider cv = new MusicUi.VolumeSlider(this);
+        cv.horizontal = true;
+        cv.setListener(new MusicUi.VolumeSlider.Listener() {
+            @Override public void onLevel(float f) {
+                setVolume(f);
+                if (volume != null) volume.set(f);          // Now Playing and the other card follow along
+                else if (floatPanel != null) floatPanel.setVolume(f);
+            }
+            @Override public void onRelease() { lastVolStep = -1; ui.postDelayed(new Runnable() { @Override public void run() { readVolume(); } }, 250); }
+        });
+        if (volume != null) cv.set(volume.level());
+        cardVols.add(cv);
+        FrameLayout.LayoutParams cvl = new FrameLayout.LayoutParams(-1, Ui.dp(30), Gravity.CENTER_VERTICAL);
+        cvl.leftMargin = Ui.dp(10);
+        cvl.rightMargin = Ui.dp(10);
+        volPill.addView(cv, cvl);
+        LinearLayout.LayoutParams vpl = new LinearLayout.LayoutParams(-1, Ui.dp(44));
+        vpl.topMargin = Ui.dp(6);
+        music.addView(volPill, vpl);
+
         return music;
+    }
+
+    /** Jump to a point of the song (0..1), when the playing app allows seeking; the line and lyrics move there at once. */
+    private void seekSong(float f) {
+        if (controller == null) return;
+        try {
+            MediaMetadata m = controller.getMetadata();
+            PlaybackState s = controller.getPlaybackState();
+            long dur = m == null ? 0 : m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+            if (dur <= 0) dur = nowDur;
+            if (dur > 0 && s != null && (s.getActions() & PlaybackState.ACTION_SEEK_TO) != 0) {
+                long to = (long) (f * dur);
+                controller.getTransportControls().seekTo(to);
+                nowPos = to;
+                nowPosAt = SystemClock.elapsedRealtime();
+                if (elapsed1 != null) elapsed1.setText(MusicUi.time(to));
+                if (total1 != null) total1.setText("-" + MusicUi.time(dur - to));
+            }
+        } catch (Throwable ignored) {}
     }
 
     private Bitmap roundBadge(int glyph, int color, int size) {
@@ -2233,6 +2279,7 @@ public class MainActivity extends Activity {
 
         volume = new MusicUi.VolumeSlider(this);
         volume.horizontal = true;
+        volume.twins = cardVols;                        // every level it gets also goes to the home card's slider
         volume.setListener(new MusicUi.VolumeSlider.Listener() {
             @Override public void onLevel(float f) { setVolume(f); }
             @Override public void onRelease() { lastVolStep = -1; ui.postDelayed(new Runnable() { @Override public void run() { readVolume(); } }, 250); }
@@ -4152,17 +4199,19 @@ public class MainActivity extends Activity {
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
             if (seek == null) return false;
             int act = e.getActionMasked();
-            if (act == android.view.MotionEvent.ACTION_DOWN) { getParent().requestDisallowInterceptTouchEvent(true); Ui.zoom(this, true, 1.07f); }
-            if (act == android.view.MotionEvent.ACTION_UP || act == android.view.MotionEvent.ACTION_CANCEL) Ui.zoom(this, false, 1f);
+            if (act == android.view.MotionEvent.ACTION_DOWN) { dragging = true; getParent().requestDisallowInterceptTouchEvent(true); Ui.zoom(this, true, 1.07f); }
+            if (act == android.view.MotionEvent.ACTION_UP || act == android.view.MotionEvent.ACTION_CANCEL) { dragging = false; Ui.zoom(this, false, 1f); }
             float fr = Math.max(0f, Math.min(1f, e.getX() / getWidth()));
             if (act == android.view.MotionEvent.ACTION_DOWN || act == android.view.MotionEvent.ACTION_MOVE) { f = fr; invalidate(); }
-            if (act == android.view.MotionEvent.ACTION_UP) seek.to(fr);
+            if (act == android.view.MotionEvent.ACTION_UP) { f = fr; invalidate(); seek.to(fr); }
             return true;
         }
         private float f;
+        /** While the finger is on it, the once-a-second progress tick doesn't pull the line back. */
+        private boolean dragging;
         private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG), fg = new Paint(Paint.ANTI_ALIAS_FLAG);
         ProgressLine(Context c) { super(c); bg.setColor(0x40FFFFFF); fg.setColor(0xFFFFFFFF); }
-        void set(float v) { if (Math.abs(v - f) > 0.001f) { f = v; invalidate(); } }
+        void set(float v) { if (!dragging && Math.abs(v - f) > 0.001f) { f = v; invalidate(); } }
         @Override protected void onDraw(Canvas c) {
             bg.setColor(Theme.track());
             fg.setColor(Theme.text());
