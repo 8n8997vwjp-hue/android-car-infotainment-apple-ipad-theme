@@ -1,0 +1,35 @@
+name: Build original iPad Theme
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare Android SDK
+        run: |
+          sdkmanager "platforms;android-27" "build-tools;34.0.0"
+          mkdir -p tools/jdk/Contents
+          ln -s "$JAVA_HOME" tools/jdk/Contents/Home
+          ln -s "$ANDROID_HOME" tools/sdk
+      - name: Build original release
+        run: bash build-release.sh
+      - name: Verify APK signatures
+        run: |
+          for apk in release/*.apk; do
+            "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$apk"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Apple-iPad-Theme
+          path: release/
+          if-no-files-found: error
