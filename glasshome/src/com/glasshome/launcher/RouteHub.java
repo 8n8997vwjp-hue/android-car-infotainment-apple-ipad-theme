@@ -122,7 +122,6 @@ final class RouteHub {
     static Place stop;
     /** Speed limit of each route segment (km/h); 0 = not known for that road. */
     static int[] limits = new int[0];
-    private static boolean noAnno;           // the routing server refused speed limits once: don't ask again
 
     /** The speed limit where you are now, km/h, or 0. */
     static int limitNow() { return snapped != null && seg < limits.length ? limits[seg] : 0; }
@@ -160,6 +159,7 @@ final class RouteHub {
 
         app = c.getApplicationContext();
         dest = p;
+        new java.io.File(app.getFilesDir(), "route.json").delete();
         saveActive(p);
         pts = new ArrayList<>();
         cum = new double[0];
@@ -167,7 +167,7 @@ final class RouteHub {
         alts = new ArrayList<>(); ownLead = false; via = ""; stop = null; limits = new int[0];
         remember(c, p);
         fetch(LiveMap.lastLocation());
-        if (alsoGoogle) startGoogle(c, p);
+
         changed();
     }
 
@@ -194,7 +194,7 @@ final class RouteHub {
         alts = new ArrayList<>();
         ownLead = false;
         fetch(LiveMap.lastLocation());
-        startGoogle(c, s);
+
         changed();
     }
 
@@ -230,14 +230,10 @@ final class RouteHub {
                     if (withBearing && facing < 0) continue;
                     found.clear(); err = null;
                     try {
-                        boolean anno = !noAnno;
                         String url = server + coords
                                 + "?overview=full&geometries=geojson&steps=true&alternatives=" + (via1 == null)
-                                + (anno ? "&annotations=maxspeed" : "")
                                 + (withBearing ? "&bearings=" + facing + ",60;" + more + "&radiuses=60;" + (via1 != null ? "unlimited;" : "") + "unlimited" : "");
                         JSONObject o = new JSONObject(get(url));
-                        String code = o.optString("code");
-                        if (anno && code.startsWith("Invalid")) { noAnno = true; attempt--; continue; }   // no speed limits here: ask without
                         JSONArray rs = o.optJSONArray("routes");
                         if (!"Ok".equals(o.optString("code")) || rs == null || rs.length() == 0) { err = "No road route found"; continue; }
                         for (int ri = 0; ri < rs.length() && ri < 3; ri++) found.add(parse(rs.getJSONObject(ri)));
@@ -399,7 +395,7 @@ final class RouteHub {
 
             stop = null;
             saveActive(dest);
-            if (app != null) startGoogle(app, dest);
+
         }
         // nearest point on the route, searching ahead of where we were (and a little behind)
         int from = Math.max(0, seg - 3), to = Math.min(pts.size() - 1, seg + 60);
@@ -743,10 +739,7 @@ final class RouteHub {
 
     // ------------------------------------------------------------ http
 
-    /**
-     * The unit's Android 8.1 can't do the secure handshake some of these servers now ask for ("SSLHandshakeException").
-     * Then the same address is asked over plain http (only map positions and place names travel, nothing private).
-     */
+    // Never send searches or trip coordinates over cleartext HTTP.
     static String get(String url) throws Exception {
         if(!url.startsWith("https://"))throw new java.io.IOException("HTTPS required");
         return get1(url);
@@ -758,12 +751,15 @@ final class RouteHub {
         c.setConnectTimeout(10_000);
         c.setReadTimeout(10_000);
         c.setRequestProperty("User-Agent", "GlassHome/1.0 (car head unit launcher; personal use)");
-        if (c.getResponseCode() != 200) throw new java.io.IOException("http " + c.getResponseCode());
+        if (c.getResponseCode() != 200) {
+            int status=c.getResponseCode(); c.disconnect();
+            throw new java.io.IOException("http "+status);
+        }
         InputStream in = c.getInputStream();
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
         for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
-        in.close();
+        in.close(); c.disconnect();
         return b.toString("UTF-8");
     }
 

@@ -191,6 +191,11 @@ jobs:
           adb shell input tap 1050 340
           sleep 1
           capture routefull
+          adb shell input tap 100 55
+          sleep 2
+          capture routeback
+          adb logcat -d -s GlassRoute:I | tail -10
+          grep 'TripPane{.*857,40-1241,680' /tmp/current
           python3 - <<'PY'
           from PIL import Image
           for name,color in [('day',(231,232,236)),('dusk',(65,86,112)),('night',(0,0,0))]:
