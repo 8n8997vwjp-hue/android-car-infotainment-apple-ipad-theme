@@ -87,6 +87,7 @@ jobs:
             if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
             sleep 2
           done
+          adb shell settings put system accelerometer_rotation 0
           adb shell wm size 1280x720
           adb shell wm density 160
           adb shell input keyevent 82
@@ -104,6 +105,8 @@ jobs:
             ! grep -q "Process: $PKG" crash.txt
           }
           capture home
+          adb shell wm size
+          adb shell dumpsys activity top | grep -m 5 "Dashboard\\|LiveMap\\|ClockView" || true
           adb shell input tap 230 225
           sleep 1
           capture clock

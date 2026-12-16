@@ -14,7 +14,6 @@ final class Dashboard extends FrameLayout {
     final StandBy.ClockView face;
     final LiveMap map;
     final MainActivity host;
-    boolean active;
     float x0,y0;
     int zone;
     final Agenda agenda;
@@ -76,8 +75,8 @@ final class Dashboard extends FrameLayout {
         }
         return true;
     }
-    void resume(){active=true; agenda.start(); map.invalidate();}
-    void pause(){active=false; agenda.stop();}
+    void resume(){agenda.start(); map.invalidate();}
+    void pause(){agenda.stop();}
     protected void onDetachedFromWindow(){pause(); super.onDetachedFromWindow();}
 }
 
@@ -89,8 +88,7 @@ final class Agenda {
     final ContentResolver resolver;
     int generation;
     boolean started, observing, pending;
-    String summary;
-    final Runnable reload=()->load();
+    final Runnable reload=new Runnable(){public void run(){load();}};
     final ContentObserver observer=new ContentObserver(ui){
         public void onChange(boolean self){
             ui.removeCallbacks(reload);
@@ -101,7 +99,7 @@ final class Agenda {
     boolean allowed(){return host.checkCallingOrSelfPermission(android.Manifest.permission.READ_CALENDAR)==0;}
     void start(){
         started=true;
-        if(!allowed()){face.eventDays=0;summary=null;return;}
+        if(!allowed()){face.eventDays=0;return;}
         if(!observing) try{
             resolver.registerContentObserver(CalendarContract.CONTENT_URI,true,observer);
             observing=true;
@@ -132,7 +130,7 @@ final class Agenda {
         ui.removeCallbacks(reload);
         ui.postDelayed(reload,900000);
         final int id=++generation;
-        AsyncTask.THREAD_POOL_EXECUTOR.execute(()->{
+        AsyncTask.THREAD_POOL_EXECUTOR.execute(new Runnable(){public void run(){
             Calendar month=Calendar.getInstance();
             int key=month.get(Calendar.YEAR)*12+month.get(Calendar.MONTH);
             month.set(Calendar.DAY_OF_MONTH,1);
@@ -172,11 +170,11 @@ final class Agenda {
             }catch(RuntimeException ex){days=0;rows.setLength(0);rows.append("Календарь недоступен. Проверьте разрешение и синхронизацию DAVx⁵.");}
             final int bits=days;
             final String result=rows.length()==0?"До конца следующего месяца событий нет. Проверьте синхронизацию календаря.":rows.toString().trim();
-            ui.post(()->{
+            ui.post(new Runnable(){public void run(){
                 if(!started || id!=generation)return;
                 face.eventMonth=key;face.eventDays=bits;face.invalidate();
                 if(pending){pending=false;message(result);}
-            });
-        });
+            }});
+        }});
     }
 }

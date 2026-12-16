@@ -257,8 +257,7 @@ final class TopBanner {
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(ctx)) return;
         lp = new WindowManager.LayoutParams(px(callUp ? W : W_VOL), px(callUp ? H_CALL : H_VOL),
                 Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.LEFT;
         int sw = ctx.getResources().getDisplayMetrics().widthPixels;
