@@ -33,10 +33,7 @@ final class MapsWindow {
         } catch (Throwable t) { return false; }
     }
 
-    static boolean on(Context c) {
-        if (on == null) on = c.getSharedPreferences("nav", Context.MODE_PRIVATE).getBoolean("maps_in_box", false);
-        return on;
-    }
+    static boolean on(Context c) { return false; }
 
     static void setOn(Context c, boolean v) {
         on = v;
@@ -58,7 +55,7 @@ final class MapsWindow {
 
     /** Starts (or brings back) Google Maps as a window exactly over this part of the screen. */
     static boolean show(Context c, Rect r) {
-        if (!Boolean.FALSE.equals(Safety.reversing(c))) return false;   // reverse camera on (or unknown): never start anything
+        if (!on(c) || !Boolean.FALSE.equals(Safety.reversing(c))) return false;   // reverse camera on (or unknown): never start anything
         long now = SystemClock.elapsedRealtime();
         if (now - lastTry < 4000) return false;                // never keep hammering if it doesn't come up
         lastTry = now;

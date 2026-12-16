@@ -197,30 +197,15 @@ final class RouteHub {
         changed();
     }
 
-    /** Google Maps' own voice guidance to the same place; then Glass Home comes back with the map and the turn card. */
+    /** Keep the existing route entry point, but hand off to Yandex only. */
     static void startGoogle(final Context c, Place p) {
+        if(p==null || Boolean.TRUE.equals(Safety.reversing(c)))return;
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + p.lat + "," + p.lon + "&mode=d"));
-            i.setPackage("com.google.android.apps.maps");
+            Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("yandexmaps://maps.yandex.ru/?rtext=~"+p.lat+","+p.lon+"&rtt=auto"));
+            i.setPackage("ru.yandex.yandexmaps");
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            android.os.Bundle full = MapsWindow.fullScreen(c);
-            MapsWindow.shown = false;
-            if (full != null) c.startActivity(i, full); else c.startActivity(i);
-            if (MapsWindow.on(c)) {                           // Google Maps mode: stay in Maps (Glass Home's panel beside it)
-                if (googleStarted != null) UI.postDelayed(googleStarted, 1200);
-                return;
-            }
-            UI.postDelayed(new Runnable() {
-                @Override public void run() {
-                    try {
-                        Intent back = new Intent(c, MainActivity.class);
-                        back.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-                        back.putExtra("screen", "nav");
-                        c.startActivity(back);
-                    } catch (Throwable ignored) {}
-                }
-            }, 3500);
-        } catch (Throwable ignored) {}
+            c.startActivity(i);
+        } catch(RuntimeException unavailable) { /* retain built-in route */ }
     }
 
     // ------------------------------------------------------------ routing (OSRM)

@@ -1832,7 +1832,7 @@ public class MainActivity extends Activity {
         c.setClickable(true);
         Ui.pressable(c);
         c.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openPkg("com.google.android.apps.maps"); }
+            @Override public void onClick(View v) { yandexMaps(); }
         });
         return c;
     }
@@ -1867,14 +1867,14 @@ public class MainActivity extends Activity {
     }
 
     private Intent mapsIntent() {
-        Intent i = getPackageManager().getLaunchIntentForPackage("com.google.android.apps.maps");
+        Intent i = getPackageManager().getLaunchIntentForPackage("ru.yandex.yandexmaps");
         if (i != null) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return i;
     }
 
     private void startDriveMode() {
         final Intent maps = mapsIntent();
-        if (maps == null) { Toast.makeText(this, "Google Maps isn't installed", Toast.LENGTH_SHORT).show(); return; }
+        if (maps == null) { Toast.makeText(this, "Яндекс Карты не установлены", Toast.LENGTH_SHORT).show(); return; }
         Bundle docked = stackOptions(3);
         boolean ok = false;
         if (docked != null) {
@@ -2910,7 +2910,7 @@ public class MainActivity extends Activity {
         i.addCategory(Intent.CATEGORY_LAUNCHER);
         allApps.clear();
         for (ResolveInfo r : pm.queryIntentActivities(i, 0)) {
-            if (getPackageName().equals(r.activityInfo.packageName)) continue;
+            if ("com.google.android.apps.maps".equals(r.activityInfo.packageName) || getPackageName().equals(r.activityInfo.packageName)) continue;
             allApps.add(new App(String.valueOf(r.loadLabel(pm)), new ComponentName(r.activityInfo.packageName, r.activityInfo.name)));
         }
         final Collator col = Collator.getInstance();
@@ -2943,7 +2943,7 @@ public class MainActivity extends Activity {
         App music = find(MUSIC_ORDER);
         musicPkg = music == null ? null : music.cn.getPackageName();
         App[] want = {
-                find("com.tw.bt"), find("com.spotify.music"), find("com.google.android.apps.maps"), find("com.apple.android.music"),
+                find("com.tw.bt"), find("com.spotify.music"), find("ru.yandex.yandexmaps"), find("com.apple.android.music"),
                 find("com.tw.radio"), find("com.google.android.youtube"), find("com.google.android.apps.youtube.music"), find("com.android.settings"),
         };
         List<App> picks = new ArrayList<>();
@@ -2966,29 +2966,15 @@ public class MainActivity extends Activity {
     }
 
     private void launch(ComponentName cn) {
+        if("com.google.android.apps.maps".equals(cn.getPackageName())){yandexMaps();return;}
         if(dashboard!=null) showHome();
         try {
             Intent i = new Intent(Intent.ACTION_MAIN);
             i.addCategory(Intent.CATEGORY_LAUNCHER);
             i.setComponent(cn);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-            android.os.Bundle full = MapsWindow.PKG.equals(cn.getPackageName()) ? MapsWindow.fullScreen(this) : null;
-            if (full != null) { MapsWindow.shown = false; startActivity(i, full); }   // opened on purpose: full screen, not the box
-            else startActivity(i);
+            startActivity(i);
             AppLibrary.noteLaunch(this, cn.getPackageName());
-            if ("com.google.android.apps.maps".equals(cn.getPackageName()) && floatPanel != null) {
-                // the two cards (next turn + music) on the right of Google Maps, like the nav page
-                if (!FloatPanel.allowed(this)) {
-                    android.util.Log.w("GlassPanel", "no 'draw over apps' permission");
-                    Toast.makeText(this, "Glass panel needs 'draw over apps': run ./install-test.sh once", Toast.LENGTH_LONG).show();
-                } else if (Safety.reversing(this) == null) {
-                    android.util.Log.w("GlassPanel", "can't tell if the reverse camera is on (no usage access): no panel");
-                    Toast.makeText(this, "Glass panel needs usage access: run ./install-test.sh once", Toast.LENGTH_LONG).show();
-                } else {
-                    ui.postDelayed(new Runnable() { @Override public void run() { floatPanel.show(); } }, 600);
-                    android.util.Log.i("GlassPanel", "panel over Google Maps");
-                }
-            }
         } catch (Exception e) {
             Toast.makeText(this, "Couldn't open this app", Toast.LENGTH_SHORT).show();
         }
@@ -3066,7 +3052,7 @@ public class MainActivity extends Activity {
         if (navScreen != null) navScreen.speed(s);
     }
 
-    void openMaps() { openPkg("com.google.android.apps.maps"); }
+    void openMaps() { yandexMaps(); }
 
     private void openPkg(String pkg) {
         App a = find(pkg);
@@ -3109,7 +3095,7 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver tickReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (LocationManager.PROVIDERS_CHANGED_ACTION.equals(i.getAction())) {
-                if (GpsGuard.ensureOn(c) && resumed) startGps();
+                if (resumed) startGps();
                 return;
             }
             if (ConnectivityManager.CONNECTIVITY_ACTION.equals(i.getAction()) && isOnline()) weatherOnline();
@@ -3236,8 +3222,19 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------ GPS speed
 
+    private final MapFix mapFix=new MapFix();
+    private boolean locationAsked;
     private final LocationListener gps = new LocationListener() {
         @Override public void onLocationChanged(Location l) {
+            if(!resumed || !hasLocation() || !mapFix.accept(l)) return;
+            mapFix.save(getSharedPreferences("map_position",0),false);
+            if(MapFix.age(l)>120000) {
+                if(dashboard!=null) {
+                    dashboard.map.saved=l;
+                    dashboard.map.invalidate();
+                }
+                return;
+            }
             lastLoc = l;
             LiveMap.feed(l);
             if(dashboard!=null) dashboard.map.invalidate();                              // the trip card's live map
@@ -3258,7 +3255,7 @@ public class MainActivity extends Activity {
         @Override public void onProviderEnabled(String p) {}
         @Override public void onProviderDisabled(String p) {
             setSpeed("-- km/h");
-            if (GpsGuard.ensureOn(MainActivity.this) && resumed) startGps();
+            if (resumed) ui.post(new Runnable(){public void run(){if(resumed)startGps();}});
         }
     };
 
@@ -3271,29 +3268,43 @@ public class MainActivity extends Activity {
 
     private boolean hasLocation() {
         return Build.VERSION.SDK_INT < 23
-                || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED
+            || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;
     }
 
     private void startGps() {
-        GpsGuard.ensureOn(this);
-        if (!hasLocation()) {
-            if (Build.VERSION.SDK_INT >= 23)
-                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
+        if(lm==null)return;
+        try { lm.removeUpdates(gps); } catch(RuntimeException ignored){}
+        if(dashboard!=null)dashboard.map.permitted=hasLocation();
+        if(!hasLocation()){
+            if(Build.VERSION.SDK_INT>=23 && !locationAsked){
+                locationAsked=true;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},1);
+            }
             return;
         }
-        try {
-            lm.removeUpdates(gps);
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, gps);
-            if (lastLoc == null) lastLoc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
-            if (lastLoc == null) lastLoc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
-            if (lastLoc != null && System.currentTimeMillis()-lastLoc.getTime()<120000) LiveMap.feed(lastLoc);
-            if (lastLoc != null) Theme.setLocation(lastLoc.getLatitude(), lastLoc.getLongitude());
-        } catch (Exception ignored) {}
+        if(dashboard!=null) dashboard.map.saved=mapFix.restore(getSharedPreferences("map_position",0));
+        java.util.Set<String> providers=new java.util.LinkedHashSet<>();
+        providers.add(LocationManager.GPS_PROVIDER);
+        providers.add(LocationManager.NETWORK_PROVIDER);
+        providers.add("fused");
+        providers.add(LocationManager.PASSIVE_PROVIDER);
+        for(String provider:providers){
+            try {
+                lm.requestLocationUpdates(provider,LocationManager.GPS_PROVIDER.equals(provider)?1000L:3000L,0,gps);
+            } catch(RuntimeException unavailable){}
+            try {
+                Location fix=lm.getLastKnownLocation(provider);
+                if(fix!=null)gps.onLocationChanged(fix);
+            } catch(RuntimeException unavailable){}
+        }
+        if(dashboard!=null)dashboard.map.invalidate();
         ui.removeCallbacks(staleCheck);
         ui.postDelayed(staleCheck, 4000);
     }
 
     private void stopGps() {
+        if(hasLocation()) mapFix.save(getSharedPreferences("map_position",0),true);
         try { lm.removeUpdates(gps); } catch (Exception ignored) {}
         ui.removeCallbacks(staleCheck);
     }

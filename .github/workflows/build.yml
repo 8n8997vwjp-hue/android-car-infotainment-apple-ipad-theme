@@ -123,6 +123,8 @@ jobs:
             fi
             ! grep -q "Process: $PKG" crash.txt
           }
+          adb emu geo fix 37.6173 55.7558
+          sleep 2
           capture home
           adb shell wm size
           adb shell dumpsys activity top | grep -m 5 "Dashboard\\|LiveMap\\|ClockView" || true
@@ -139,6 +141,11 @@ jobs:
           adb shell input tap 635 225
           sleep 1
           capture agenda
+          adb shell am force-stop "$PKG"
+          adb shell settings put secure location_mode 0
+          adb shell am start -W -n "$PKG/.MainActivity"
+          sleep 3
+          capture restart
       - uses: actions/upload-artifact@v4
         if: always()
         with:

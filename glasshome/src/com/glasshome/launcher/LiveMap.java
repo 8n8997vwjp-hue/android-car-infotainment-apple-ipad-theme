@@ -288,7 +288,19 @@ final class LiveMap extends View {
         return true;
     }
 
-    boolean dashboard;
+    boolean dashboard, permitted;
+    Location saved;
+    private void mapStatus(Canvas c,String label){
+        text.setTextSize(Ui.dp(14));
+        text.setTextAlign(Paint.Align.CENTER);
+        float x=getWidth()/2f,y=getHeight()*.14f;
+        float half=text.measureText(label)*.5f+Ui.dp(12);
+        text.setColor(0xE623252B);
+        c.drawRoundRect(x-half,y-Ui.dp(18),x+half,y+Ui.dp(10),Ui.dp(14),Ui.dp(14),text);
+        text.setColor(0xFFFFFFFF);
+        c.drawText(label,x,y,text);
+        text.setTextSize(Ui.dp(10));
+    }
     LiveMap(Context c) {
         super(c);
         touchSetup(c);
@@ -380,21 +392,33 @@ final class LiveMap extends View {
         boolean night = dashboard || Theme.dark;
         c.drawColor(night ? 0xFF1E2126 : 0xFFE9E7E2);
         Location l = last;
-        if (dashboard && l != null && System.currentTimeMillis()-l.getTime()>120000) l=null;
+        if(dashboard && !permitted)l=null;
+        if(dashboard && permitted && saved!=null && (l==null || MapFix.age(l)>MapFix.age(saved))) l=saved;
+        boolean stale=dashboard && l!=null && ("saved".equals(l.getProvider()) || MapFix.age(l)>120000);
         if (l == null) {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(Ui.dp(15));
             text.setColor(night ? 0x99FFFFFF : 0x99000000);
-            c.drawText("Ожидание GPS\u2026", w / 2f, h * 0.55f, text);
+            if(dashboard){
+                Bitmap world=tile(0,0,0);
+                if(world!=null){
+                    tp.setColorFilter(NIGHT);
+                    c.drawBitmap(world,null,new RectF(0,0,w,h),tp);
+                }
+                mapStatus(c,permitted?"Ищем местоположение":"Нет доступа к геопозиции");
+                text.setTextAlign(Paint.Align.CENTER);
+                text.setColor(0xFFFFFFFF);
+                c.drawText(credit(),w/2f,h*.93f,text);
+            }else c.drawText("Ожидание GPS…",w/2f,h*.55f,text);
             text.setTextSize(Ui.dp(10));
             postInvalidateDelayed(1000);
             return;
         }
-        float speed = l.hasSpeed() ? l.getSpeed() : 0f;
+        float speed = !stale && l.hasSpeed() ? l.getSpeed() : 0f;
 
         // where to show you: on the route when you're on it (like Google), else the GPS -- eased, so it glides
         double tLat = l.getLatitude(), tLon = l.getLongitude();
-        double[] sn = RouteHub.snapped;
+        double[] sn = dashboard ? null : RouteHub.snapped;
         if (sn != null) { tLat = sn[0]; tLon = sn[1]; }
         if (Double.isNaN(showLat) || Math.abs(tLat - showLat) > 0.01 || Math.abs(tLon - showLon) > 0.01) { showLat = tLat; showLon = tLon; }
         else { showLat += (tLat - showLat) * 0.12; showLon += (tLon - showLon) * 0.12; }
@@ -562,6 +586,18 @@ final class LiveMap extends View {
             altX[altShown] = sx; altY[altShown] = sy; altIdx[altShown] = i; altShown++;
         }
 
+        if(stale){
+            dot.setStyle(Paint.Style.STROKE);
+            dot.setStrokeWidth(Ui.dp(3));dot.setColor(0xFFBBBBBB);
+            c.drawCircle(ax,ay,Ui.dp(9),dot);
+            dot.setStyle(Paint.Style.FILL);
+            mapStatus(c,"Последняя позиция");
+            text.setTextAlign(Paint.Align.CENTER);
+            c.drawText(credit(),w/2f,h*.93f,text);
+            if(isShown() && getWindowVisibility()==VISIBLE)postInvalidateDelayed(4000);
+            return;
+        }
+        if(dashboard && !MapFix.precise(l))mapStatus(c,"Примерная позиция");
         // you, driving: Apple's navigation arrow (the map turns, so it always points up: the way you're heading)
         if (RouteHub.active() || speed > 1.5f) {
             float k = Ui.dp(17);

@@ -186,7 +186,7 @@ final class Dock extends FrameLayout {
             String name;
             if (k.startsWith(APP)) {
                 ComponentName cn = ComponentName.unflattenFromString(k.substring(APP.length()));
-                if (cn == null) continue;
+                if (cn == null || "com.google.android.apps.maps".equals(cn.getPackageName())) continue;
                 try { name = String.valueOf(pm.getActivityInfo(cn, 0).loadLabel(pm)); }
                 catch (Exception e) { continue; }                 // uninstalled: just skip it
                 bmp = Icons.get(c, cn, s);

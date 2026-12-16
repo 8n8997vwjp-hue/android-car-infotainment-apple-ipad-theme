@@ -131,12 +131,12 @@ final class NavScreen {
         lml.leftMargin = Ui.dp(10);
         bottom.addView(limit, lml);
         bottom.addView(new View(a), MainActivity.lp(0, 1, 1));
-        // "Google Maps": the real Google Maps (traffic, its route, its voice) on the left, with Glass Home's turn card and
+        // "Яндекс Карты": the real Google Maps (traffic, its route, its voice) on the left, with Glass Home's turn card and
         // music floating on the right like this page. Stays the nav page until you tap Home on that panel.
-        final TextView maps = smallPill("Google Maps", 0xE61C1C1E);
+        final TextView maps = smallPill("Яндекс Карты", 0xE61C1C1E);
         mapsPill = maps;
         maps.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { MapsWindow.setOn(a, true); a.openMaps(); }
+            @Override public void onClick(View v) { a.yandexMaps(); }
         });
         bottom.addView(maps);
 
@@ -185,7 +185,7 @@ final class NavScreen {
         TextView how = Ui.text(a, 16, Ui.DIM, Ui.REG);
         how.setSingleLine(false);
         how.setGravity(Gravity.CENTER);
-        how.setText("Tap \u201CWhere to?\u201D on the map,\nor start a route in Google Maps.");
+        how.setText("Выберите пункт назначения или откройте Яндекс Карты.");
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
         hl.topMargin = Ui.dp(8);
         idle.addView(how, hl);
@@ -471,7 +471,7 @@ final class NavScreen {
             endBtn.setVisibility(View.GONE);
             whereBtn.setVisibility(View.GONE);
             sumTitle.setText("Arrive " + googleEta);
-            sumSub.setText(googleRest == null ? "Google Maps" : googleRest);
+            sumSub.setText(googleRest == null ? "Яндекс Карты" : googleRest);
         } else {
             summary.setVisibility(View.INVISIBLE);
             whereBtn.setVisibility(View.VISIBLE);
