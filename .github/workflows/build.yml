@@ -146,10 +146,11 @@ jobs:
           adb shell am start -W -n "$PKG/.MainActivity"
           sleep 3
           capture restart
-          sleep 8
+          sleep 9
+          adb shell input tap 798 647
+          sleep 1
           adb shell input keyevent 4
           sleep 1
-          adb shell am start -W -n "$PKG/.MainActivity"
           for theme in day dusk night auto; do
             adb shell input swipe 650 12 650 390 350
             sleep 1
@@ -158,6 +159,13 @@ jobs:
             sleep 3
             capture "$theme"
           done
+          python3 - <<'PY'
+          from PIL import Image
+          for name,color in [('day',(231,232,236)),('dusk',(65,86,112)),('night',(0,0,0))]:
+              rgb=Image.open(name+'.png').convert('RGB').getpixel((8,8))
+              print(name, rgb)
+              assert max(abs(a-b) for a,b in zip(rgb,color)) < 8
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
