@@ -100,6 +100,7 @@ jobs:
           adb shell wm size 1280x720
           adb shell wm density 160
           adb shell input keyevent 82
+          python3 -m pip install -q Pillow || true
           adb install -g release/Apple-iPad-Theme.apk
           PKG=com.glasshome.launcher
           adb logcat -c
@@ -107,11 +108,17 @@ jobs:
           sleep 3
           capture() {
             adb exec-out screencap -p > "$1.png"
-            adb shell dumpsys window windows | grep mCurrentFocus || true
+            adb shell dumpsys activity top > /tmp/current
+            grep -m 5 'Dashboard{\|LiveMap{\|ClockView{' /tmp/current || true
+            if [ "$1" = home ]; then
+              grep 'LiveMap{.*857,40-1241,424' /tmp/current
+            fi
             adb logcat -d -b crash > crash.txt
             cat crash.txt
             adb shell pidof "$PKG"
-            if command -v convert >/dev/null; then
+            if python3 -c 'from PIL import Image' 2>/dev/null; then
+              python3 -c 'from PIL import Image; import sys; im=Image.open(sys.argv[1]).convert("L").resize((48,12));print("\n".join("".join(" .:-=+*#%@"[min(9,im.getpixel((x,y))//16)] for x in range(48)) for y in range(12)))' "$1.png"
+            elif command -v convert >/dev/null; then
               convert "$1.png" -resize '54x15!' -depth 8 gray:- | python3 -c 'import sys; d=sys.stdin.buffer.read(); print("\n".join("".join(" .:-=+*#%@"[min(9,v//15)] for v in d[i:i+54]) for i in range(0,len(d),54)))'
             fi
             ! grep -q "Process: $PKG" crash.txt

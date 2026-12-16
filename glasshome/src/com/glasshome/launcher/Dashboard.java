@@ -34,15 +34,15 @@ final class Dashboard extends FrameLayout {
         addView(map,new LayoutParams(1,1));
         agenda=new Agenda(a,face);
     }
-    protected void onSizeChanged(int w,int h,int ow,int oh){
-        super.onSizeChanged(w,h,ow,oh);
+    @Override protected void onMeasure(int widthSpec,int heightSpec){
+        int w=MeasureSpec.getSize(widthSpec), h=MeasureSpec.getSize(heightSpec);
         float gap=Math.min(w,h)*.035f;
         float side=Math.min((w*.94f-2*gap)/3,(h*.9f-gap)/1.6f);
-        LayoutParams p=new LayoutParams(Math.round(side),Math.round(side));
+        LayoutParams p=(LayoutParams)map.getLayoutParams();
+        p.width=p.height=Math.max(1,Math.round(side));
         p.leftMargin=Math.round(w/2f+side/2+gap);
         p.topMargin=Math.round((h-side*1.6f-gap)/2);
-        map.setLayoutParams(p);
-        map.invalidateOutline();
+        super.onMeasure(widthSpec,heightSpec);
     }
     void digital(boolean on){
         if(on==(face.style==StandBy.DIGITAL)) return;
