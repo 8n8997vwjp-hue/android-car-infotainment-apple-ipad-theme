@@ -78,11 +78,20 @@ jobs:
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
           IMAGE="system-images;android-29;default;x86_64"
           "$SDK/sdkmanager" "emulator" "$IMAGE" > /tmp/sdk.log
-          echo no | "$SDK/avdmanager" create avd -n xray -k "$IMAGE"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$SDK/avdmanager" create avd -f -n xray -k "$IMAGE" -p "$ANDROID_AVD_HOME/xray.avd"
+          if ! test -f "$ANDROID_AVD_HOME/xray.ini"; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s/xray.avd\ntarget=android-29\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/xray.ini"
+          fi
+          test -f "$ANDROID_AVD_HOME/xray.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           "$ANDROID_HOME/emulator/emulator" -avd xray -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -skin 1280x720 > /tmp/avd.log 2>&1 &
-          timeout 160 adb wait-for-device || { tail /tmp/avd.log; exit 1; }
+          sleep 4
+          kill -0 $! || { tail /tmp/avd.log; exit 1; }
+          timeout 90 adb wait-for-device || { tail /tmp/avd.log; exit 1; }
           for i in {1..90}; do
             if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
             sleep 2
@@ -102,6 +111,9 @@ jobs:
             adb logcat -d -b crash > crash.txt
             cat crash.txt
             adb shell pidof "$PKG"
+            if command -v convert >/dev/null; then
+              convert "$1.png" -resize '54x15!' -depth 8 gray:- | python3 -c 'import sys; d=sys.stdin.buffer.read(); print("\n".join("".join(" .:-=+*#%@"[min(9,v//15)] for v in d[i:i+54]) for i in range(0,len(d),54)))'
+            fi
             ! grep -q "Process: $PKG" crash.txt
           }
           capture home
@@ -117,6 +129,9 @@ jobs:
           adb shell input keyevent 4
           sleep 1
           capture back
+          adb shell input tap 635 225
+          sleep 1
+          capture agenda
       - uses: actions/upload-artifact@v4
         if: always()
         with:
