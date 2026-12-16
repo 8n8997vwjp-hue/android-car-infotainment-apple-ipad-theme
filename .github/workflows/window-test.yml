@@ -1,0 +1,117 @@
+name: XRAY Map Test
+on:
+  workflow_dispatch:
+  push:
+    branches: [dashboard-experiment]
+    paths: ['window-test/**', '.github/workflows/window-test.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare Android SDK
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android-tools.zip
+            unzip -q /tmp/android-tools.zip -d /tmp/android-tools
+            mv /tmp/android-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+          fi
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" "platforms;android-27" "build-tools;34.0.0"
+          mkdir -p tools/jdk/Contents
+          ln -s "$JAVA_HOME" tools/jdk/Contents/Home
+          ln -s "$ANDROID_HOME" tools/sdk
+      - name: Build independent window test
+        run: |
+          mkdir -p window-test/assets window-test/res/values
+          echo '<resources><string name="app_name">XRAY Map Test</string></resources>' > window-test/res/values/strings.xml
+          GH_SRC=window-test GH_APK=XRAY-Map-Test.apk bash build.sh
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          "$BT/apksigner" verify --verbose --print-certs XRAY-Map-Test.apk
+          "$BT/aapt" dump badging XRAY-Map-Test.apk > manifest.txt
+          grep "^package: name='io.xray.windowtest'" manifest.txt
+          sha256sum XRAY-Map-Test.apk > sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XRAY-Map-Test
+          path: |
+            XRAY-Map-Test.apk
+            sha256.txt
+            manifest.txt
+      - name: Smoke test Android 10 landscape
+        timeout-minutes: 10
+        run: |
+          set -eo pipefail
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          IMAGE="system-images;android-29;default;x86_64"
+          "$SDK/sdkmanager" "emulator" "$IMAGE" > /tmp/sdk.log
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$SDK/avdmanager" create avd -f -n xray -k "$IMAGE" -p "$ANDROID_AVD_HOME/xray.avd"
+          if ! test -f "$ANDROID_AVD_HOME/xray.ini"; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s/xray.avd\ntarget=android-29\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/xray.ini"
+          fi
+          test -f "$ANDROID_AVD_HOME/xray.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          "$ANDROID_HOME/emulator/emulator" -avd xray -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -skin 1280x720 > /tmp/avd.log 2>&1 &
+          sleep 4
+          kill -0 $! || { tail /tmp/avd.log; exit 1; }
+          timeout 90 adb wait-for-device || { tail /tmp/avd.log; exit 1; }
+          for i in {1..90}; do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          adb shell settings put system accelerometer_rotation 0
+          adb shell wm size 1280x720
+          adb shell wm density 160
+          adb shell input keyevent 82
+          adb install XRAY-Map-Test.apk
+          PKG=io.xray.windowtest
+          adb logcat -c
+          adb shell am start -W -n "$PKG/.WindowTest"
+          sleep 3
+          adb exec-out screencap -p > test.png
+          adb shell input tap 240 560
+          sleep 3
+          adb exec-out screencap -p > missing.png
+          adb shell pidof "$PKG"
+          adb logcat -d -b crash > crash.txt
+          ! grep -q "Process: $PKG" crash.txt
+          # Exercise the same bounds code against Settings in an emulator-only build.
+          sed -i 's/ru.yandex.yandexmaps/com.android.settings/' window-test/src/WindowTest.java
+          GH_SRC=window-test GH_APK=emulator-only.apk bash build.sh
+          adb install -r emulator-only.apk
+          adb shell am start -W -n "$PKG/.WindowTest"
+          sleep 2
+          adb shell input tap 245 565
+          sleep 3
+          adb shell dumpsys activity activities > activity.txt
+          grep -m 1 'mResumedActivity.*com.android.settings' activity.txt
+          adb exec-out screencap -p > bounds.png
+          adb shell input keyevent 4
+          adb shell am start -W -n "$PKG/.WindowTest"
+          sleep 2
+          adb shell input tap 620 560
+          sleep 2
+          adb shell dumpsys activity activities > activity.txt
+          grep -m 1 'mResumedActivity.*com.android.settings' activity.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-screens
+          path: |
+            *.png
+            crash.txt
