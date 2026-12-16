@@ -71,3 +71,53 @@ jobs:
           name: XRAY-Dashboard
           path: release/
           if-no-files-found: error
+      - name: Smoke test Android 10 landscape
+        timeout-minutes: 10
+        run: |
+          set -eo pipefail
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          IMAGE="system-images;android-29;default;x86_64"
+          "$SDK/sdkmanager" "emulator" "$IMAGE" > /tmp/sdk.log
+          echo no | "$SDK/avdmanager" create avd -n xray -k "$IMAGE"
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          "$ANDROID_HOME/emulator/emulator" -avd xray -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -skin 1280x720 > /tmp/avd.log 2>&1 &
+          timeout 160 adb wait-for-device || { tail /tmp/avd.log; exit 1; }
+          for i in {1..90}; do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          adb shell wm size 1280x720
+          adb shell wm density 160
+          adb shell input keyevent 82
+          adb install -g release/Apple-iPad-Theme.apk
+          PKG=com.glasshome.launcher
+          adb logcat -c
+          adb shell am start -W -n "$PKG/.MainActivity"
+          sleep 3
+          capture() {
+            adb exec-out screencap -p > "$1.png"
+            adb shell dumpsys window windows | grep mCurrentFocus || true
+            adb logcat -d -b crash > crash.txt
+            cat crash.txt
+            adb shell pidof "$PKG"
+            ! grep -q "Process: $PKG" crash.txt
+          }
+          capture home
+          adb shell input tap 230 225
+          sleep 1
+          capture clock
+          adb shell input tap 640 360
+          adb shell input swipe 630 465 630 150 280
+          sleep 1
+          capture library
+          adb shell input keyevent 4
+          sleep 1
+          capture back
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator
+          path: |
+            *.png
+            crash.txt

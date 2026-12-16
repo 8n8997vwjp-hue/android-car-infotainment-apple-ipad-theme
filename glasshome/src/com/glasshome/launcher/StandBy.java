@@ -1205,7 +1205,7 @@ final class StandBy {
             boolean has = title != null && !title.isEmpty();
             card(c, r, 0xFF1C1C1E);
             float H = r.height(), pad = H * 0.13f, as = H - 2 * pad;
-            ${&}
+            RectF ar = new RectF(r.left + pad, r.top + pad, r.left + pad + as, r.top + pad + as);
             coverArea.set(ar);
             reset();
             if (has && art != null) {

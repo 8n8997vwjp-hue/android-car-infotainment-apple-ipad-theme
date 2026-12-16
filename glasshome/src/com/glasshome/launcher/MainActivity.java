@@ -243,7 +243,7 @@ public class MainActivity extends Activity {
         boolean glass = wet && !rainFailed;
         rainGL.intensity(weatherLayer.level(), m == WeatherLayer.DRIZZLE, m == WeatherLayer.STORM);
         if (glass && rainGL.getVisibility() != View.VISIBLE) rainGL.background(currentWall());
-        boolean on = glass && !weatherPaused;
+        boolean on = glass && !weatherPaused && (dashboard==null || !dashboard.isShown());
         if (!on) wall.setVisibility(View.VISIBLE);              // the wallpaper view comes back before the rain goes
         else rainGL.cover(wallCover());
         rainGL.rain(on);
@@ -867,6 +867,7 @@ public class MainActivity extends Activity {
         if (dashboard == null) root.addView(weatherFront, new FrameLayout.LayoutParams(-1, -1));
         android.util.Log.i("GlassHome", "screen built in " + (SystemClock.elapsedRealtime() - startedAt) + " ms");
         setContentView(root);
+        if(dashboard!=null) weatherPause(true);
         Theme.listener = themeListener;
         root.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
             @Override public void onGlobalLayout() { Theme.apply(root, false, false); }   // rows that lists add later
@@ -1140,6 +1141,7 @@ public class MainActivity extends Activity {
 
     private void show(View v) {
         for (View x : new View[]{home, apps, phone.view, musicView, appearance.view, gallery.view, navScreen.view}) x.setVisibility(x == v ? View.VISIBLE : View.GONE);
+        if(dashboard!=null) weatherPause(v==home);
         if (rainGL != null) rainGL.busyUi(v == musicView);              // lyrics scrolling: the rain gives way a little
         if (navScreen != null) navScreen.visible(v == navScreen.view);       // Google Maps in the box only on the nav page
     }
@@ -3284,6 +3286,7 @@ public class MainActivity extends Activity {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, gps);
             if (lastLoc == null) lastLoc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
             if (lastLoc == null) lastLoc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+            if (lastLoc != null && System.currentTimeMillis()-lastLoc.getTime()<120000) LiveMap.feed(lastLoc);
             if (lastLoc != null) Theme.setLocation(lastLoc.getLatitude(), lastLoc.getLongitude());
         } catch (Exception ignored) {}
         ui.removeCallbacks(staleCheck);
@@ -3301,7 +3304,7 @@ public class MainActivity extends Activity {
             else dashboard.agenda.message("Доступ к календарю отключён. Даты доступны без событий.");
             return;
         }
-        if (resumed) startGps();
+        if (resumed && hasLocation()) startGps();
         if (setup != null) setup.refresh();
         Welcome.prepareFolders(this);
     }
