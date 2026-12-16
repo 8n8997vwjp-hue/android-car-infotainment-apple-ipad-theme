@@ -1093,7 +1093,7 @@ final class StandBy {
         /** Where a finger landed on a player face: 1 = volume, 2 = timeline, 0 = elsewhere. */
         int dragZone(float x, float y) {
             if (!player() || data == null) return 0;
-            float pad = getHeight() * 0.05f;
+            float pad = getHeight() * (dashboard?.037f:.05f);
             if (x >= volBar.left - pad && x <= volBar.right + pad && Math.abs(y - volBar.centerY()) < pad) return 1;
             if (x >= seekBar.left - pad && x <= seekBar.right + pad && Math.abs(y - seekBar.centerY()) < pad && data.duration() > 0) return 2;
             return 0;
@@ -1197,7 +1197,7 @@ final class StandBy {
             RectF clock = new RectF(x0, y0, x0 + sz, y0 + sz);
             RectF cal = new RectF(clock.right + g, y0, clock.right + g + sz, y0 + sz);
             RectF wx = new RectF(cal.right + g, y0, cal.right + g + sz, y0 + sz);
-            RectF music = new RectF(x0, y0 + sz + g, x0 + total, y0 + sz + g + mh);
+            RectF music = new RectF(x0, y0 + sz + g, dashboard ? cal.right : x0 + total, y0 + sz + g + mh);
             clockWidget(c, clock, now);
             calendarWidget(c, cal, now);
             if (!dashboard) weatherWidget(c, wx);
@@ -1228,13 +1228,13 @@ final class StandBy {
             if (!has || art == null) { float gl = as * 0.45f; Glyphs.draw(c, Glyphs.MUSIC, ar.centerX() - gl / 2f, ar.centerY() - gl / 2f, gl, 0xFFFFFFFF); }
 
             float inner = r.right - pad - (ar.right + pad);                  // width right of the cover
-            float tx = ar.right + pad, tw = inner * 0.40f;                     // title + timeline block
-            float bx0 = tx + tw + pad, bw = inner * 0.30f - pad;               // buttons block
-            float vx0 = bx0 + bw + pad, vx1 = r.right - pad;                   // volume block
+            float tx = ar.right + pad, tw = inner * (dashboard?.56f:.40f);                     // title + timeline block
+            float bx0 = tx + tw + pad, bw = inner * (dashboard?.44f:.30f) - pad;               // buttons block
+            float vx0 = dashboard?tx:bx0+bw+pad, vx1=dashboard?tx+tw:r.right-pad;                   // volume block
 
             reset();
             p.setTypeface(Ui.BOLD);
-            p.setTextSize(H * 0.17f);
+            p.setTextSize(H * (dashboard?.14f:.17f));
             p.setColor(ink());
             c.drawText(ellipsize(has ? title : "Нет музыки", tw), tx, r.top + pad + H * 0.15f, p);
             p.setTypeface(Ui.MED);
@@ -1243,7 +1243,7 @@ final class StandBy {
             c.drawText(ellipsize(has && artist != null ? artist : "Музыка", tw), tx, r.top + pad + H * 0.33f, p);
 
             long dur = data == null ? 0 : data.duration(), pos = data == null ? 0 : data.position();
-            float sy = r.top + H * 0.70f, th = Math.max(2f, H * 0.03f);
+            float sy = r.top + H * (dashboard?.59f:.70f), th = Math.max(2f, H * 0.03f);
             seekBar.set(tx, sy - th / 2f, tx + tw, sy + th / 2f);
             float fr = seekShown >= 0 ? seekShown : dur > 0 ? Math.max(0f, Math.min(1f, pos / (float) dur)) : 0f;
             bar(c, seekBar, fr, tone(0x30000000,0x50FFFFFF,0x40FFFFFF), ink());
@@ -1267,6 +1267,7 @@ final class StandBy {
                 hit[i].set(x - gap / 2f, cy - H * 0.3f, x + gap / 2f, cy + H * 0.3f);
             }
 
+            if(dashboard)cy=r.top+H*.87f;
             float sp = H * 0.13f;
             volBar.set(vx0 + sp * 1.5f, cy - th / 2f, vx1 - sp * 1.7f, cy + th / 2f);
             if (SystemClock.uptimeMillis() > volHoldUntil) volShown = -1f;

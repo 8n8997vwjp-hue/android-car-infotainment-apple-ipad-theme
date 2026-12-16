@@ -67,7 +67,7 @@ final class RouteHub {
             if (System.currentTimeMillis() - o.optLong("at") > 6 * 3600_000L) { saveActive(null); return; }   // an old trip
             dest = new Place(o.getString("n"), o.optString("d"), o.getDouble("la"), o.getDouble("lo"));
             if (o.has("sn")) stop = new Place(o.getString("sn"), o.optString("sd"), o.getDouble("sla"), o.getDouble("slo"));
-            android.util.Log.i("GlassRoute", "restored route to " + dest.name);
+
             if (!loadRoute()) fetch(LiveMap.lastLocation());
         } catch (Throwable ignored) {}
     }
@@ -157,13 +157,13 @@ final class RouteHub {
     // ------------------------------------------------------------ start / stop
 
     static void go(final Context c, Place p, boolean alsoGoogle) {
-        android.util.Log.i("GlassRoute", "go to " + p.name + " " + p.lat + "," + p.lon);
+
         app = c.getApplicationContext();
         dest = p;
         saveActive(p);
         pts = new ArrayList<>();
         cum = new double[0];
-        seg = 0; doneM = 0; snapped = null; problem = null; offCount = 0;
+        seg = 0; doneM = 0; snapped = null; problem = null; busy=false; offCount = 0;
         alts = new ArrayList<>(); ownLead = false; via = ""; stop = null; limits = new int[0];
         remember(c, p);
         fetch(LiveMap.lastLocation());
@@ -172,6 +172,7 @@ final class RouteHub {
     }
 
     static void end() {
+        busy=false;problem=null;
         steps = new ArrayList<>();
         alts = new ArrayList<>(); ownLead = false; stop = null; limits = new int[0];
         dest = null;
@@ -186,7 +187,7 @@ final class RouteHub {
     /** A stop on the way (from "Nearby"): the route goes through it, Google guides to it first, then on to the destination. */
     static void addStop(Context c, Place s) {
         if (dest == null) return;
-        android.util.Log.i("GlassRoute", "stop at " + s.name);
+
         app = c.getApplicationContext();
         stop = s;
         saveActive(dest);
@@ -197,23 +198,15 @@ final class RouteHub {
         changed();
     }
 
-    /** Keep the existing route entry point, but hand off to Yandex only. */
-    static void startGoogle(final Context c, Place p) {
-        if(p==null || Boolean.TRUE.equals(Safety.reversing(c)))return;
-        try {
-            Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("yandexmaps://maps.yandex.ru/?rtext=~"+p.lat+","+p.lon+"&rtt=auto"));
-            i.setPackage("ru.yandex.yandexmaps");
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            c.startActivity(i);
-        } catch(RuntimeException unavailable) { /* retain built-in route */ }
-    }
+    // All route changes stay in this process.
+    static void startGoogle(Context c, Place p) {}
 
     // ------------------------------------------------------------ routing (OSRM)
 
     private static void fetch(final Location from) {
         final Place to = dest;
         if (to == null) return;
-        if (from == null) { problem = "Waiting for GPS to plan the route\u2026"; changed(); return; }
+        if (from == null || MapFix.age(from)>120000) { problem = "Waiting for GPS to plan the route\u2026"; changed(); return; }
         busy = true;
         lastFetch = SystemClock.elapsedRealtime();
         changed();
@@ -253,15 +246,15 @@ final class RouteHub {
                     } catch (Throwable t) {
                         String why = t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage());
                         err = "Route server not answering (" + (why.length() > 40 ? why.substring(0, 40) : why) + ") \u2014 trying again";
-                        android.util.Log.w("GlassRoute", "route failed at " + server + ": " + t);
+
                     }
                 }
                 final List<Route> ff = found;
                 final String fe = err;
                 UI.post(new Runnable() {
                     @Override public void run() {
-                        busy = false;
-                        if (dest != to) return;                         // changed meanwhile
+                        if (dest != to) return;
+                        busy = false;                         // changed meanwhile
                         if (fe != null || ff.isEmpty() || ff.get(0).pts.size() < 2) {
                             problem = fe;
                             UI.postDelayed(new Runnable() { @Override public void run() { if (dest == to && !active()) fetch(LiveMap.lastLocation()); } }, 20_000);
@@ -403,7 +396,7 @@ final class RouteHub {
         double[] me = {l.getLatitude(), l.getLongitude()};
         if (meters(me, new double[]{dest.lat, dest.lon}) < 40) { end(); return; }     // arrived
         if (stop != null && meters(me, new double[]{stop.lat, stop.lon}) < 60) {      // at the stop: on to the destination
-            android.util.Log.i("GlassRoute", "reached the stop " + stop.name);
+
             stop = null;
             saveActive(dest);
             if (app != null) startGoogle(app, dest);
@@ -755,13 +748,8 @@ final class RouteHub {
      * Then the same address is asked over plain http (only map positions and place names travel, nothing private).
      */
     static String get(String url) throws Exception {
-        try {
-            return get1(url);
-        } catch (javax.net.ssl.SSLException e) {
-            if (!url.startsWith("https://")) throw e;
-            android.util.Log.w("GlassRoute", "secure connection refused, trying http: " + url);
-            return get1("http://" + url.substring(8));
-        }
+        if(!url.startsWith("https://"))throw new java.io.IOException("HTTPS required");
+        return get1(url);
     }
 
     private static String get1(String url) throws Exception {

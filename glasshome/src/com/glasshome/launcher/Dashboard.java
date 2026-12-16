@@ -13,6 +13,16 @@ import java.util.*;
 final class Dashboard extends FrameLayout {
     final StandBy.ClockView face;
     final LiveMap map;
+    final TripPane trip;
+    boolean expanded;
+    void expand(boolean open) {
+        if(expanded==open)return;
+        expanded=open;
+        face.setVisibility(open?GONE:VISIBLE);
+        trip.invalidateOutline();
+        trip.refresh();
+        requestLayout();
+    }
     final MainActivity host;
     float x0,y0;
     int zone;
@@ -25,33 +35,36 @@ final class Dashboard extends FrameLayout {
         addView(face,new LayoutParams(-1,-1));
         map=new LiveMap(a);
         map.dashboard=true;
-        map.setOutlineProvider(new ViewOutlineProvider(){
+        trip=new TripPane(this);
+        trip.setOutlineProvider(new ViewOutlineProvider(){
             public void getOutline(View v, Outline o){
-                o.setRoundRect(0,0,v.getWidth(),v.getHeight(),v.getWidth()*.12f);
+                o.setRoundRect(0,0,v.getWidth(),v.getHeight(),expanded?0:v.getWidth()*.12f);
             }
         });
-        map.setClipToOutline(true);
-        addView(map,new LayoutParams(1,1));
+        trip.setClipToOutline(true);
+        addView(trip,new LayoutParams(1,1));
         agenda=new Agenda(a,face);
     }
     @Override protected void onMeasure(int widthSpec,int heightSpec){
         int w=MeasureSpec.getSize(widthSpec), h=MeasureSpec.getSize(heightSpec);
         float gap=Math.min(w,h)*.035f;
         float side=Math.min((w*.94f-2*gap)/3,(h*.9f-gap)/1.6f);
-        LayoutParams p=(LayoutParams)map.getLayoutParams();
-        p.width=p.height=Math.max(1,Math.round(side));
+        LayoutParams p=(LayoutParams)trip.getLayoutParams();
+        p.width=Math.max(1,Math.round(side));
+        p.height=Math.round(side*1.6f+gap);
         p.leftMargin=Math.round(w/2f+side/2+gap);
         p.topMargin=Math.round((h-side*1.6f-gap)/2);
+        if(expanded){p.leftMargin=p.topMargin=0;p.width=w;p.height=h;}
         super.onMeasure(widthSpec,heightSpec);
     }
     void digital(boolean on){
         if(on==(face.style==StandBy.DIGITAL)) return;
         face.setStyle(on?StandBy.DIGITAL:StandBy.WIDGETS);
-        map.setVisibility(on?GONE:VISIBLE);
+        trip.setVisibility(on?GONE:VISIBLE);
         setAlpha(.45f);
         animate().alpha(1).setDuration(180).start();
     }
-    public boolean onInterceptTouchEvent(MotionEvent e){return true;}
+    public boolean onInterceptTouchEvent(MotionEvent e){return false;}
     public boolean onTouchEvent(MotionEvent e){
         float x=e.getX(), y=e.getY();
         int a=e.getActionMasked();
@@ -69,13 +82,12 @@ final class Dashboard extends FrameLayout {
                 if(face.clockArea.contains(x,y)) digital(true);
                 else if(face.dateArea.contains(x,y)) agenda.open();
                 else if(face.coverArea.contains(x,y)) host.yandexMusic();
-                else if(x>=map.getLeft() && x<map.getRight() && y>=map.getTop() && y<map.getBottom()) host.yandexMaps();
                 else face.tap(x,y);
             }
         }
         return true;
     }
-    void resume(){agenda.start(); map.invalidate();}
+    void resume(){trip.refresh(); agenda.start(); map.invalidate();}
     void pause(){agenda.stop();}
     protected void onDetachedFromWindow(){pause(); super.onDetachedFromWindow();}
 }

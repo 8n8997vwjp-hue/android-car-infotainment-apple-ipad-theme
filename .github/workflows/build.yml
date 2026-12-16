@@ -111,7 +111,7 @@ jobs:
             adb shell dumpsys activity top > /tmp/current
             grep -m 5 'Dashboard{\|LiveMap{\|ClockView{' /tmp/current || true
             if [ "$1" = home ]; then
-              grep 'LiveMap{.*857,40-1241,424' /tmp/current
+              grep 'TripPane{.*857,40-1241,680' /tmp/current
             fi
             adb logcat -d -b crash > crash.txt
             cat crash.txt
@@ -159,6 +159,38 @@ jobs:
             sleep 3
             capture "$theme"
           done
+          adb shell settings put secure location_mode 3
+          adb emu geo fix 37.6173 55.7558
+          sleep 2
+          adb shell input tap 1050 340
+          sleep 1
+          capture fullmap
+          grep 'TripPane{.*0,0-1280,720' /tmp/current
+          adb shell input keyevent 4
+          sleep 1
+          capture collapsed
+          grep 'TripPane{.*857,40-1241,680' /tmp/current
+          adb shell input tap 966 94
+          sleep 1
+          capture favorite
+          adb shell input text '55.7651,37.6055'
+          adb shell input keyevent 66
+          sleep 1
+          adb shell uiautomator dump /sdcard/state.xml
+          adb pull /sdcard/state.xml state.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET,re,subprocess
+          for n in ET.parse("state.xml").iter("node"):
+              if n.get("resource-id")=="android:id/button1":
+                  x,y,a,b=map(int,re.findall(r'\d+',n.get("bounds")))
+                  subprocess.run(['adb','shell','input','tap',str((x+a)//2),str((y+b)//2)],check=True)
+                  break
+          PY
+          sleep 12
+          capture route
+          adb shell input tap 1050 340
+          sleep 1
+          capture routefull
           python3 - <<'PY'
           from PIL import Image
           for name,color in [('day',(231,232,236)),('dusk',(65,86,112)),('night',(0,0,0))]:

@@ -1076,7 +1076,7 @@ public class MainActivity extends Activity {
         }
         String sc = i == null ? null : i.getStringExtra("screen");
         if ("phone".equals(sc)) showPhone();
-        else if ("nav".equals(sc)) show(navScreen.view);
+        else if ("nav".equals(sc)) openTrip();
         else if ("music".equals(sc)) show(musicView);
         else if ("apps".equals(sc)) showApps();
         else if ("appearance".equals(sc) || "settings".equals(sc)) showAppearance();
@@ -1110,6 +1110,7 @@ public class MainActivity extends Activity {
         if (connect != null && connect.showing()) { connect.close(); return; }
         if (eq != null && eq.showing()) { closeEq(); return; }
         if (navScreen != null && navScreen.back()) return;
+        if(dashboard!=null && dashboard.expanded) {showHome();return;}
         if (home.getVisibility() != View.VISIBLE) showHome();
     }
 
@@ -1131,7 +1132,7 @@ public class MainActivity extends Activity {
     }
 
     private void showHome() {
-        if(dashboard!=null) dashboard.digital(false);
+        if(dashboard!=null){dashboard.expand(false);dashboard.digital(false);}
         if (search != null && search.getText().length() > 0) search.setText("");
         InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (im != null && search != null) im.hideSoftInputFromWindow(search.getWindowToken(), 0);
@@ -1166,9 +1167,10 @@ public class MainActivity extends Activity {
         }catch(RuntimeException ignored){}
         return false;
     }
-    void yandexMaps(){
-        if(!tryPackage("ru.yandex.yandexmaps") && !tryPackage("ru.yandex.yandexnavi") && !tryPackage("com.mapswithme.maps.pro"))
-            show(navScreen.view);
+    void openTrip(){
+        if(dashboard==null){show(navScreen.view);return;}
+        showHome();
+        dashboard.expand(true);
     }
     void yandexMusic(){
         if(!tryPackage("ru.yandex.music")){
@@ -1378,7 +1380,7 @@ public class MainActivity extends Activity {
     private void dockAction(String k) {
         switch (k) {
             case Dock.HOME: showHome(); break;
-            case Dock.NAV: yandexMaps(); break;
+            case Dock.NAV: openTrip(); break;
             case Dock.MUSIC: showMusicScreen(); break;
             case Dock.PHONE: showPhone(); break;
             case Dock.APPS: showApps(); break;
@@ -1754,7 +1756,7 @@ public class MainActivity extends Activity {
             @Override public void eqSheet() { MainActivity.this.eqSheet().show(); }
             @Override public void lyrics() { showMusicScreen(); if (musicView != null && listenerAllowed) setMusicView(2); }
             @Override public void settings() { showAppearance(); }
-            @Override public void nav() { if (navScreen != null) yandexMaps(); }
+            @Override public void nav() { if (navScreen != null) openTrip(); }
             @Override public void apps() { showApps(); }
             @Override public void phone() { showPhone(); }
             @Override public CharSequence title() { return ccTitle; }
@@ -1832,7 +1834,7 @@ public class MainActivity extends Activity {
         c.setClickable(true);
         Ui.pressable(c);
         c.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { yandexMaps(); }
+            @Override public void onClick(View v) { openTrip(); }
         });
         return c;
     }
@@ -2966,7 +2968,7 @@ public class MainActivity extends Activity {
     }
 
     private void launch(ComponentName cn) {
-        if("com.google.android.apps.maps".equals(cn.getPackageName())){yandexMaps();return;}
+        if("com.google.android.apps.maps".equals(cn.getPackageName())){openTrip();return;}
         if(dashboard!=null) showHome();
         try {
             Intent i = new Intent(Intent.ACTION_MAIN);
@@ -3052,7 +3054,7 @@ public class MainActivity extends Activity {
         if (navScreen != null) navScreen.speed(s);
     }
 
-    void openMaps() { yandexMaps(); }
+    void openMaps() { openTrip(); }
 
     private void openPkg(String pkg) {
         App a = find(pkg);

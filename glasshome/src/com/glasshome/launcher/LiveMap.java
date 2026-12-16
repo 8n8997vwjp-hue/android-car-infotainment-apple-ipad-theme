@@ -272,6 +272,7 @@ final class LiveMap extends View {
             @Override public boolean onDown(MotionEvent e) { return true; }
             @Override public boolean onDoubleTap(MotionEvent e) { userZoom = Float.NaN; invalidate(); return true; }
             @Override public boolean onSingleTapConfirmed(MotionEvent e) {
+                if(onMapTap!=null){onMapTap.run();return true;}
                 for (int i = 0; i < altShown; i++) {                 // a "+12 min" bubble: take that route
                     if (Math.abs(e.getX() - altX[i]) < Ui.dp(60) && Math.abs(e.getY() - altY[i]) < Ui.dp(30)) {
                         RouteHub.choose(altIdx[i]);
@@ -291,12 +292,13 @@ final class LiveMap extends View {
         return true;
     }
 
+    Runnable onMapTap;
     boolean dashboard, permitted;
     Location saved;
     private void mapStatus(Canvas c,String label){
         text.setTextSize(Ui.dp(14));
         text.setTextAlign(Paint.Align.CENTER);
-        float x=getWidth()/2f,y=getHeight()*.14f;
+        float x=getWidth()/2f,y=getHeight()*.24f;
         float half=text.measureText(label)*.5f+Ui.dp(12);
         text.setColor(0xE623252B);
         c.drawRoundRect(x-half,y-Ui.dp(18),x+half,y+Ui.dp(10),Ui.dp(14),Ui.dp(14),text);
@@ -412,7 +414,7 @@ final class LiveMap extends View {
                 mapStatus(c,permitted?"Ищем местоположение":"Нет доступа к геопозиции");
                 text.setTextAlign(Paint.Align.CENTER);
                 text.setColor(0xFFFFFFFF);
-                c.drawText(credit(),w/2f,h*.93f,text);
+                c.drawText(credit(),w/2f,h*.965f,text);
             }else c.drawText("Ожидание GPS…",w/2f,h*.55f,text);
             text.setTextSize(Ui.dp(10));
             postInvalidateDelayed(1000);
@@ -422,7 +424,7 @@ final class LiveMap extends View {
 
         // where to show you: on the route when you're on it (like Google), else the GPS -- eased, so it glides
         double tLat = l.getLatitude(), tLon = l.getLongitude();
-        double[] sn = dashboard ? null : RouteHub.snapped;
+        double[] sn = stale ? null : RouteHub.snapped;
         if (sn != null) { tLat = sn[0]; tLon = sn[1]; }
         if (Double.isNaN(showLat) || Math.abs(tLat - showLat) > 0.01 || Math.abs(tLon - showLon) > 0.01) { showLat = tLat; showLon = tLon; }
         else { showLat += (tLat - showLat) * 0.12; showLon += (tLon - showLon) * 0.12; }
@@ -483,7 +485,7 @@ final class LiveMap extends View {
         }
 
         // the other ways to go: grey-blue, under the chosen one
-        List<RouteHub.Route> alts = RouteHub.active() ? RouteHub.alts : java.util.Collections.<RouteHub.Route>emptyList();
+        List<RouteHub.Route> alts = !dashboard && RouteHub.active() ? RouteHub.alts : java.util.Collections.<RouteHub.Route>emptyList();
         for (RouteHub.Route alt : alts) {
             path.reset();
             trace(path, alt.pts, z, px, py, 0, alt.pts.size() - 1, (float) rad * 1.3f, Float.NaN, Float.NaN);
@@ -513,8 +515,8 @@ final class LiveMap extends View {
                     sn != null ? 0f : Float.NaN, sn != null ? 0f : Float.NaN);
             casing.setStrokeWidth(Ui.dp(13) / scale);
             route.setStrokeWidth(Ui.dp(8) / scale);
-            casing.setColor(night ? 0xFF0B3D91 : 0xFF0A5BD6);
-            route.setColor(night ? 0xFF2F8CFF : 0xFF1E88FF);
+            casing.setColor(dashboard?0xFF126F50:night ? 0xFF0B3D91 : 0xFF0A5BD6);
+            route.setColor(dashboard?0xFF25C881:night ? 0xFF2F8CFF : 0xFF1E88FF);
             c.drawPath(path, casing);
             c.drawPath(path, route);
             // the stop on the way (orange pin)
@@ -597,7 +599,7 @@ final class LiveMap extends View {
             dot.setStyle(Paint.Style.FILL);
             mapStatus(c,"Последняя позиция");
             text.setTextAlign(Paint.Align.CENTER);
-            c.drawText(credit(),w/2f,h*.93f,text);
+            c.drawText(credit(),w/2f,h*.965f,text);
             if(isShown() && getWindowVisibility()==VISIBLE)postInvalidateDelayed(4000);
             return;
         }
@@ -624,7 +626,7 @@ final class LiveMap extends View {
             c.drawPath(ar, dot);
             text.setTextAlign(Paint.Align.RIGHT);
             text.setColor(night ? 0x80FFFFFF : 0x99000000);
-            c.drawText(credit(), w - (dashboard ? w*.11f : Ui.dp(10)), h - (dashboard ? h*.06f : Ui.dp(8)), text);
+            c.drawText(credit(), w - (dashboard ? w*.11f : Ui.dp(10)), h - (dashboard ? h*.035f : Ui.dp(8)), text);
             if (isShown() && getWindowVisibility()==VISIBLE) postInvalidateDelayed(dashboard ? (speed > 1 ? 100 : 2000) : 33);
             return;
         }
@@ -645,7 +647,7 @@ final class LiveMap extends View {
 
         text.setTextAlign(Paint.Align.RIGHT);
         text.setColor(night ? 0x80FFFFFF : 0x99000000);
-        c.drawText(credit(), w - (dashboard ? w*.11f : Ui.dp(10)), h - (dashboard ? h*.06f : Ui.dp(8)), text);
+        c.drawText(credit(), w - (dashboard ? w*.11f : Ui.dp(10)), h - (dashboard ? h*.035f : Ui.dp(8)), text);
 
         if (isShown() && getWindowVisibility()==VISIBLE) postInvalidateDelayed(dashboard ? (speed > 1 ? 100 : 2000) : speed > 1.0f || RouteHub.busy ? 33 : 250);
     }
