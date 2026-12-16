@@ -239,7 +239,7 @@ final class TopBanner {
         volRow.setVisibility(vol ? View.VISIBLE : View.GONE);
         glass.setVisibility(vol ? View.VISIBLE : View.GONE);
         if (want) {
-            int h = px(callUp ? H_CALL : H_VOL), w = px(callUp ? W : W_VOL), y = callUp ? 0 : -px(VOL_LIFT);
+            int h = px(callUp ? H_CALL : H_VOL), w = px(callUp ? W : W_VOL), y = px(24);
             if (vol) glass.backdrop(wall, (ctx.getResources().getDisplayMetrics().widthPixels - w) / 2, y);
             if (added && lp != null && (lp.height != h || lp.width != w || lp.y != y)) {
                 lp.height = h;
@@ -263,7 +263,7 @@ final class TopBanner {
         lp.gravity = Gravity.TOP | Gravity.LEFT;
         int sw = ctx.getResources().getDisplayMetrics().widthPixels;
         lp.x = (sw - lp.width) / 2;                            // centred over the unit's box
-        lp.y = callUp ? 0 : -px(VOL_LIFT);
+        lp.y = px(24);
         lp.windowAnimations = 0;
         try {
             wm.addView(root, lp);
