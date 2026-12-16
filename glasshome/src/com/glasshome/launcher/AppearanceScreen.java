@@ -39,12 +39,12 @@ final class AppearanceScreen {
         LinearLayout left = a.card(LinearLayout.VERTICAL, 26);
         body.addView(left, MainActivity.lp(0, -1, 1.35f));
         TextView title = Ui.text(a, 30, Ui.WHITE, Ui.MED);
-        title.setText("Appearance");
+        title.setText("Оформление");
         LinearLayout head = new LinearLayout(a);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(title, MainActivity.lp(0, -2, 1));
-        TextView setupBtn = pill("Set Up\u2026");
-        setupBtn.setContentDescription("Permissions and set-up");
+        TextView setupBtn = pill("Настроить…");
+        setupBtn.setContentDescription("Разрешения и настройка");
         setupBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (a.setup != null) a.setup.show(); } });
         head.addView(setupBtn, MainActivity.sized(110, 42));
         left.addView(head);
@@ -57,7 +57,7 @@ final class AppearanceScreen {
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, 0, 1);
         rl.topMargin = Ui.dp(20);
         left.addView(row, rl);
-        String[] names = {"Light", "Dark", "Automatic"};
+        String[] names = {"Светлая", "Тёмная", "Авто"};
         int[] modes = {Theme.LIGHT, Theme.DARK, Theme.AUTO};
         for (int i = 0; i < 3; i++) {
             options[i] = new Option(a, modes[i], names[i]);
@@ -70,7 +70,7 @@ final class AppearanceScreen {
         back.setGravity(Gravity.CENTER);
         back.setBackground(new Ui.Glass(Ui.dp(20), 0x40FFFFFF));
         back.setPadding(Ui.dp(22), Ui.dp(12), Ui.dp(22), Ui.dp(12));
-        back.setText("Return to Automatic");
+        back.setText("Вернуть авторежим");
         back.setClickable(true);
         Ui.pressable(back);
         back.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { Theme.setMode(Theme.AUTO); refresh(); } });
@@ -82,7 +82,7 @@ final class AppearanceScreen {
         LinearLayout dimRow = new LinearLayout(a);
         dimRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView dl = Ui.text(a, 18, Ui.WHITE, Ui.REG);
-        dl.setText("Night brightness (after sunset)");
+        dl.setText("Яркость после заката");
         dimRow.addView(dl, MainActivity.lp(0, -2, 1));
         dimToggle = Ui.text(a, 16, Ui.WHITE, Ui.MED);
         dimToggle.setGravity(Gravity.CENTER);
@@ -105,14 +105,14 @@ final class AppearanceScreen {
         LinearLayout wallRow = new LinearLayout(a);
         wallRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView wl = Ui.text(a, 18, Ui.WHITE, Ui.REG);
-        wl.setText("Wallpaper");
+        wl.setText("Обои");
         wallRow.addView(wl, MainActivity.sized(110, -2));
         int n = Ui.WALL_NAMES.length + 1;                  // the built-in themes, then your photo / the one set from Glass Walls
         swatches = new Swatch[n];
         for (int i = 0; i < n; i++) {
             final int style = i < Ui.WALL_NAMES.length ? i : Ui.WALL_PHOTO;
             swatches[i] = new Swatch(a, style);
-            swatches[i].setContentDescription(style == Ui.WALL_PHOTO ? "Your photo" : Ui.WALL_NAMES[i] + " wallpaper");
+            swatches[i].setContentDescription(style == Ui.WALL_PHOTO ? "Ваше фото" : Ui.WALL_NAMES[i] + " wallpaper");
             swatches[i].setClickable(true);
             Ui.pressable(swatches[i]);
             swatches[i].setOnClickListener(new View.OnClickListener() {
@@ -128,10 +128,10 @@ final class AppearanceScreen {
             wallRow.addView(swatches[i], sl);
         }
         TextView more = Ui.text(a, 16, Ui.WHITE, Ui.MED);
-        more.setText("More\u2026");
+        more.setText("Ещё…");
         more.setGravity(Gravity.CENTER);
         more.setBackground(new Ui.Glass(Ui.dp(20), 0x40FFFFFF));
-        more.setContentDescription("More wallpapers in iPad Wallpapers");
+        more.setContentDescription("Другие обои в iPad Wallpapers");
         more.setClickable(true);
         Ui.pressable(more);
         more.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { a.openWalls(); } });
@@ -148,10 +148,10 @@ final class AppearanceScreen {
         acl.leftMargin = Ui.dp(20);
         body.addView(autoCard, acl);
         TextView ah = Ui.text(a, 22, Ui.WHITE, Ui.MED);
-        ah.setText("Automatic");
+        ah.setText("Авто");
         autoCard.addView(ah);
         autoNote = Ui.text(a, 15, Ui.DIM, Ui.REG);
-        autoNote.setText("Choose Automatic to use these settings");
+        autoNote.setText("Выберите режим «Авто»");
         LinearLayout.LayoutParams anl = new LinearLayout.LayoutParams(-1, -2);
         anl.topMargin = Ui.dp(4);
         autoCard.addView(autoNote, anl);
@@ -159,8 +159,8 @@ final class AppearanceScreen {
         LinearLayout seg = new LinearLayout(a);
         seg.setBackground(new Ui.Glass(Ui.dp(14), 0x1FFFFFFF));
         seg.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
-        segSun = segment("Sunset to Sunrise", Theme.SRC_SUN);
-        segCustom = segment("Custom Schedule", Theme.SRC_SCHEDULE);
+        segSun = segment("От заката до рассвета", Theme.SRC_SUN);
+        segCustom = segment("Расписание", Theme.SRC_SCHEDULE);
         seg.addView(segSun, MainActivity.lp(0, Ui.dp(44), 1));
         seg.addView(segCustom, MainActivity.lp(0, Ui.dp(44), 1));
         LinearLayout.LayoutParams sgl = new LinearLayout.LayoutParams(-1, -2);
@@ -179,14 +179,14 @@ final class AppearanceScreen {
         LinearLayout.LayoutParams shl = new LinearLayout.LayoutParams(-1, -2);
         shl.topMargin = Ui.dp(20);
         autoCard.addView(scheduleHead, shl);
-        darkTime = timeRow(autoCard, "Dark Mode starts", true);
-        lightTime = timeRow(autoCard, "Light Mode starts", false);
+        darkTime = timeRow(autoCard, "Тёмная тема с", true);
+        lightTime = timeRow(autoCard, "Светлая тема с", false);
 
         // ---- the start video: your own car's, from the "GlassHome/Startup Video" folder or picked here
         autoCard.addView(new View(a), new LinearLayout.LayoutParams(-1, 0, 1));
         TextView vh = Ui.text(a, 14, Ui.DIM, Ui.MED);
         vh.setLetterSpacing(0.06f);
-        vh.setText("START VIDEO");
+        vh.setText("ВИДЕО ЗАПУСКА");
         autoCard.addView(vh);
         LinearLayout vr = new LinearLayout(a);
         vr.setGravity(Gravity.CENTER_VERTICAL);
@@ -194,10 +194,10 @@ final class AppearanceScreen {
         videoState.setSingleLine(true);
         videoState.setEllipsize(android.text.TextUtils.TruncateAt.END);
         vr.addView(videoState, MainActivity.lp(0, -2, 1));
-        TextView choose = pill("Choose\u2026");
+        TextView choose = pill("Выбрать…");
         choose.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { a.chooseStartVideo(); } });
         vr.addView(choose, MainActivity.sized(104, 40));
-        TextView builtin = pill("Built-in");
+        TextView builtin = pill("Встроенное");
         builtin.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { a.resetStartVideo(); } });
         LinearLayout.LayoutParams bil = MainActivity.sized(96, 40);
         bil.leftMargin = Ui.dp(8);
@@ -342,7 +342,7 @@ final class AppearanceScreen {
 
     private static String minutes(int m) {
         int h = m / 60, mm = m % 60;
-        return String.format(Locale.US, "%d:%02d %s", h % 12 == 0 ? 12 : h % 12, mm, h < 12 ? "AM" : "PM");
+        return String.format(Locale.US, "%02d:%02d", h, mm);
     }
 
     /** Updates every label and highlight from the current Theme state. */
@@ -355,12 +355,12 @@ final class AppearanceScreen {
     void refresh() {
         if (videoState != null) {
             java.io.File v = Welcome.userVideo();
-            videoState.setText(v == null ? "Built-in" : v.getName().replaceAll("\\.[^.]+$", ""));
+            videoState.setText(v == null ? "Встроенное" : v.getName().replaceAll("\\.[^.]+$", ""));
         }
         if (dimToggle != null) {
             NightDim n = NightDim.get(a);
             boolean on = n.enabled();
-            dimToggle.setText(on ? "On" : "Off");
+            dimToggle.setText(on ? "Вкл." : "Выкл.");
             dimToggle.setBackground(new Ui.Glass(Ui.dp(20), on ? 0xFF34C759 : 0x40FFFFFF));
             dimLevel.setText((100 - n.level()) + "%");         // night brightness
             if (!n.canWrite()) dimLevel.setText("—");
@@ -368,10 +368,10 @@ final class AppearanceScreen {
         long now = System.currentTimeMillis();
         for (Option o : options) o.set(o.mode == Theme.mode);
         boolean auto = Theme.mode == Theme.AUTO;
-        if (Theme.mode == Theme.LIGHT) status.setText("Always Light");
-        else if (Theme.mode == Theme.DARK) status.setText("Always Dark");
-        else if (Theme.overriding()) status.setText((Theme.overrideDark ? "Dark" : "Light") + " until " + clock(Theme.overrideUntil) + ", then Automatic again");
-        else status.setText((Theme.dark ? "Dark until " : "Light until ") + clock(Theme.nextAutoChange(now)));
+        if (Theme.mode == Theme.LIGHT) status.setText("Всегда светлая");
+        else if (Theme.mode == Theme.DARK) status.setText("Всегда тёмная");
+        else if (Theme.overriding()) status.setText((Theme.overrideDark ? "Тёмная" : "Светлая") + " until " + clock(Theme.overrideUntil) + ", then Automatic again");
+        else status.setText((Theme.dark ? "Тёмная до " : "Светлая до ") + clock(Theme.nextAutoChange(now)));
         back.setVisibility(Theme.overriding() ? View.VISIBLE : View.GONE);
 
         autoCard.setAlpha(auto ? 1f : 0.45f);
@@ -380,10 +380,10 @@ final class AppearanceScreen {
         segSun.setBackground(sun ? new Ui.Glass(Ui.dp(11), 0x4DFFFFFF) : null);
         segCustom.setBackground(sun ? null : new Ui.Glass(Ui.dp(11), 0x4DFFFFFF));
         long[] st = Theme.todaySun();
-        if (sun && st != null) info.setText("Today: sunrise " + clock(st[0]) + ", sunset " + clock(st[1]) + ". Based on your location.");
-        else if (sun) info.setText("Location isn't available yet, so the schedule below is used until it is.");
-        else info.setText("Dark from " + minutes(Theme.darkStart) + " to " + minutes(Theme.lightStart) + " every day.");
-        scheduleHead.setText(sun ? "SCHEDULE WITHOUT LOCATION" : "SCHEDULE");
+        if (sun && st != null) info.setText("Восход сегодня в " + clock(st[0]) + ", sunset " + clock(st[1]) + ". Based on your location.");
+        else if (sun) info.setText("Пока нет координат, действует расписание ниже.");
+        else info.setText("Тёмная с " + minutes(Theme.darkStart) + " to " + minutes(Theme.lightStart) + " every day.");
+        scheduleHead.setText(sun ? "РАСПИСАНИЕ БЕЗ GPS" : "РАСПИСАНИЕ");
         darkTime.setText(minutes(Theme.darkStart));
         lightTime.setText(minutes(Theme.lightStart));
         Theme.apply(view, false, true);

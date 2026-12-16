@@ -19,8 +19,8 @@ import java.util.List;
 
 /**
  * iPad-style home screen pages (landscape): 6 x 4 big icons with names, each app on its own.
- * Swipe left / right between pages. Under the grid sits the iOS "Search" capsule; while you swipe
- * it turns into the page dots, then back into "Search".
+ * Swipe left / right between pages. Under the grid sits the iOS "Поиск" capsule; while you swipe
+ * it turns into the page dots, then back into "Поиск".
  */
 final class AppLibrary {
     interface Host {
@@ -66,7 +66,7 @@ final class AppLibrary {
         strip = new LinearLayout(c);
         pager.addView(strip, new FrameLayout.LayoutParams(-2, -1));
         view.addView(pager, new LinearLayout.LayoutParams(-1, 0, 1));
-        // iOS "Search" capsule; the page dots take its place while swiping
+        // iOS "Поиск" capsule; the page dots take its place while swiping
         FrameLayout bottom = new FrameLayout(c);
         capsule = new LinearLayout(c);
         capsule.setGravity(Gravity.CENTER);
@@ -74,7 +74,7 @@ final class AppLibrary {
         capsule.setPadding(Ui.dp(16), 0, Ui.dp(18), 0);
         capsule.addView(new Ui.GlyphView(c, Glyphs.SEARCH, 0xFFFFFFFF), new LinearLayout.LayoutParams(Ui.dp(16), Ui.dp(16)));
         TextView st = Ui.text(c, 15, 0xFFFFFFFF, Ui.MED);
-        st.setText("Search");
+        st.setText("Поиск");
         LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(-2, -2);
         stl.leftMargin = Ui.dp(7);
         capsule.addView(st, stl);

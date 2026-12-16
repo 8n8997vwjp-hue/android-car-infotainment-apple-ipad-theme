@@ -172,13 +172,13 @@ final class TopBanner {
             callUp = false;
             callState = -1;
             ui.removeCallbacks(tick);
-            sub.setText("Call ended");
+            sub.setText("Вызов завершён");
             ui.postDelayed(new Runnable() { @Override public void run() { if (!callUp) refresh(); } }, 1200);
             return;
         }
         boolean wasActive = callState == Tw.ACTIVE;
         callState = state;
-        String label = !TextUtils.isEmpty(who) ? who : !TextUtils.isEmpty(number) ? number : "Unknown";
+        String label = !TextUtils.isEmpty(who) ? who : !TextUtils.isEmpty(number) ? number : "Неизвестный";
         name.setText(label);
         avatar.setText(initials(who, number));
         boolean ringing = state == Tw.INCOMING || state == Tw.WAITING;
@@ -186,9 +186,9 @@ final class TopBanner {
         decline.setVisibility(View.VISIBLE);
         if (state == Tw.ACTIVE && !wasActive) activeSince = SystemClock.elapsedRealtime();
         ui.removeCallbacks(tick);
-        if (ringing) sub.setText("Incoming call" + (TextUtils.isEmpty(who) || TextUtils.isEmpty(number) ? "" : "  ·  " + number));
-        else if (state == Tw.DIALING || state == Tw.ALERTING) sub.setText("Calling…");
-        else if (state == Tw.HELD) sub.setText("On hold");
+        if (ringing) sub.setText("Входящий вызов" + (TextUtils.isEmpty(who) || TextUtils.isEmpty(number) ? "" : "  ·  " + number));
+        else if (state == Tw.DIALING || state == Tw.ALERTING) sub.setText("Вызов…");
+        else if (state == Tw.HELD) sub.setText("На удержании");
         else tick.run();
         callUp = true;
         refresh();

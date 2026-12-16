@@ -24,7 +24,7 @@ import java.util.List;
 /**
  * First start on a new unit: an iPhone-style list of what Glass Home needs, each with one button that opens the
  * right page in Settings. No developer options, no computer: everything here is a normal switch in Settings.
- * Comes up by itself while something important is still off (until "Later"), and from Appearance any time.
+ * Comes up by itself while something important is still off (until "Позже"), and from Appearance any time.
  */
 final class SetupScreen {
     private final MainActivity a;
@@ -51,11 +51,11 @@ final class SetupScreen {
         overlay.addView(card, cl);
 
         TextView title = Ui.text(a, 30, Ui.WHITE, Ui.MED);
-        title.setText("Set up iPad Theme");
+        title.setText("Настройка iPad Theme");
         card.addView(title);
         TextView sub = Ui.text(a, 16, Ui.DIM, Ui.REG);
         sub.setSingleLine(false);
-        sub.setText("Turn these on once. Each button opens the right page in Settings - switch it on there, then press Back.");
+        sub.setText("Откройте каждый пункт, дайте разрешение и нажмите «Назад».");
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
         sl.topMargin = Ui.dp(4);
         card.addView(sub, sl);
@@ -69,30 +69,30 @@ final class SetupScreen {
         svl.topMargin = Ui.dp(14);
         card.addView(sv, svl);
 
-        steps.add(new Step(Glyphs.HOME, "iPad Theme as your Home screen", "Choose iPad Theme, then “Always”") {
+        steps.add(new Step(Glyphs.HOME, "iPad Theme as your Home screen", "Выберите iPad Theme и «Всегда»") {
             boolean ok() {
                 ResolveInfo r = a.getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
                 return r != null && r.activityInfo != null && a.getPackageName().equals(r.activityInfo.packageName);
             }
             void fix() {
                 if (open(new Intent(Settings.ACTION_HOME_SETTINGS))) return;
-                open(Intent.createChooser(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), "Home screen"));
+                open(Intent.createChooser(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), "Главный экран"));
             }
         });
-        steps.add(new Step(Glyphs.MUSIC, "Song info and album art", "Notification access - for the music on screen") {
+        steps.add(new Step(Glyphs.MUSIC, "Данные трека и обложка", "Доступ к уведомлениям для музыки") {
             boolean ok() {
                 String s = Settings.Secure.getString(a.getContentResolver(), "enabled_notification_listeners");
                 return s != null && s.contains(a.getPackageName());
             }
             void fix() { if (!open(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))) details(); }
         });
-        steps.add(new Step(Glyphs.SPEAKER, "Volume and call banners", "Show over other apps") {
+        steps.add(new Step(Glyphs.SPEAKER, "Громкость и звонки", "Поверх других приложений") {
             boolean ok() { return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(a); }
             void fix() {
                 if (!open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + a.getPackageName())))) details();
             }
         });
-        steps.add(new Step(Glyphs.CAMERA, "Reverse camera and calls", "Usage access - so nothing covers the camera") {
+        steps.add(new Step(Glyphs.CAMERA, "Камера и звонки", "Статистика использования для защиты окна камеры") {
             boolean ok() {
                 AppOpsManager ops = (AppOpsManager) a.getSystemService(android.content.Context.APP_OPS_SERVICE);
                 return ops != null && ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), a.getPackageName())
@@ -100,13 +100,13 @@ final class SetupScreen {
             }
             void fix() { if (!open(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))) details(); }
         });
-        steps.add(new Step(Glyphs.MOON, "Night brightness", "Modify system settings - dims the screen after sunset") {
+        steps.add(new Step(Glyphs.MOON, "Ночная яркость", "Изменение настроек яркости после заката") {
             boolean ok() { return Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(a); }
             void fix() {
                 if (!open(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + a.getPackageName())))) details();
             }
         });
-        steps.add(new Step(Glyphs.NAV, "Location, contacts, calls and storage", "Speed, weather, phone book, your video and pictures") {
+        steps.add(new Step(Glyphs.NAV, "GPS, контакты, звонки и память", "Скорость, погода, контакты, видео и фото") {
             boolean ok() { return missing().isEmpty(); }
             void fix() {
                 List<String> m = missing();
@@ -121,9 +121,9 @@ final class SetupScreen {
 
         LinearLayout buttons = new LinearLayout(a);
         buttons.setGravity(Gravity.END);
-        TextView later = button("Later", 0x33FFFFFF);
+        TextView later = button("Позже", 0x33FFFFFF);
         later.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { prefs().edit().putBoolean("later", true).apply(); hide(); } });
-        done = button("Done", 0xFF0A84FF);
+        done = button("Готово", 0xFF0A84FF);
         done.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { prefs().edit().putBoolean("later", true).apply(); hide(); } });
         buttons.addView(later, MainActivity.sized(120, 48));
         LinearLayout.LayoutParams dl = MainActivity.sized(120, 48);
@@ -150,7 +150,7 @@ final class SetupScreen {
         return false;
     }
 
-    /** On start: comes up by itself only on a unit that isn't set up yet, and never again after "Later". */
+    /** On start: comes up by itself only on a unit that isn't set up yet, and never again after "Позже". */
     void maybeShow() {
         if (!prefs().getBoolean("later", false) && needed()) show();
     }
@@ -180,7 +180,7 @@ final class SetupScreen {
         if (!shown) return;
         boolean all = true;
         for (Step s : steps) { s.update(); all &= s.ok(); }
-        done.setText(all ? "Done" : "Continue");
+        done.setText(all ? "Готово" : "Далее");
         if (all) Welcome.prepareFolders(a);
     }
 
@@ -209,7 +209,7 @@ final class SetupScreen {
             t.addView(h);
             t.addView(d);
             row.addView(t, MainActivity.lp(0, -2, 1));
-            action = button("Turn On", 0xFF0A84FF);
+            action = button("Включить", 0xFF0A84FF);
             action.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (!ok()) fix(); } });
             row.addView(action, MainActivity.sized(124, 44));
         }
@@ -219,7 +219,7 @@ final class SetupScreen {
 
         void update() {
             boolean on = ok();
-            action.setText(on ? "✓  On" : "Turn On");
+            action.setText(on ? "✓  On" : "Включить");
             action.setBackground(new Ui.Glass(Ui.dp(22), on ? 0x3334C759 : 0xFF0A84FF));
             action.setTextColor(on ? 0xFF34C759 : 0xFFFFFFFF);
             action.setClickable(!on);

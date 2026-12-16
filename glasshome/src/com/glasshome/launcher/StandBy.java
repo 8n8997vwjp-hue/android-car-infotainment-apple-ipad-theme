@@ -38,7 +38,7 @@ final class StandBy {
 
     static final int WIDGETS = 0, PHOTOS = 1, DIGITAL = 2, ANALOG = 3, WORLD = 4, SOLAR = 5, FLOAT = 6, BLACK = 7, MUSIC = 8,
             LOCK = 9, LOCK_ART = 10, BLANK = 11, LYRICS = 12, COUNT = 13;
-    static final String[] NAMES = {"Widgets", "Photos", "Digital", "Analog", "World", "Solar", "Float", "Black", "Music",
+    static final String[] NAMES = {"Widgets", "Photos", "Digital", "Analog", "World", "Solar", "Float", "Black", "Музыка",
             "Lock Screen (Black)", "Lock Screen (Album)", "Blank", "Lyrics"};
     static final int CLOCKS = 11;
 
@@ -279,11 +279,11 @@ final class StandBy {
         private long dotsUntil;
         private final Runnable tick = new Runnable() {
             @Override public void run() {
-                if (!isShown() || style == BLANK) { postDelayed(this, 1000); return; }
+                if (getWindowVisibility() != VISIBLE || !isShown() || style == BLANK) { postDelayed(this, 1000); return; }
                 invalidate();
                 boolean sweep = (style == ANALOG && get(ANALOG, "sec") == 0) || style == WIDGETS;
                 // moving faces at 60 fps (next screen refresh); still clocks only once a second
-                long d = sweep || style == FLOAT || style == LYRICS ? 16 : style == MUSIC || style == LOCK_ART ? 33 : 1000 - System.currentTimeMillis() % 1000 + 5;
+                long d = dashboard && style == WIDGETS ? 33 : sweep || style == FLOAT || style == LYRICS ? 16 : style == MUSIC || style == LOCK_ART ? 33 : 1000 - System.currentTimeMillis() % 1000 + 5;
                 if (style == PHOTOS && SystemClock.uptimeMillis() - photoAt > 20000) nextPhoto(ClockView.this, 1, getWidth(), getHeight());
                 postDelayed(this, d);
             }
@@ -292,7 +292,7 @@ final class StandBy {
         ClockView(Context c, int style) {
             super(c);
             this.style = style;
-            is24 = android.text.format.DateFormat.is24HourFormat(c);
+            is24 = true;
             ColorMatrix m = new ColorMatrix();
             m.setScale(0.55f, 0.55f, 0.55f, 1f);              // same colours, just darker (no red)
             redLayer.setColorFilter(new ColorMatrixColorFilter(m));
@@ -317,12 +317,12 @@ final class StandBy {
         @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(tick); }
 
         private String fmt(String pattern, Date d, TimeZone z) {
-            SimpleDateFormat f = new SimpleDateFormat(pattern, Locale.ENGLISH);
+            SimpleDateFormat f = new SimpleDateFormat(pattern, new Locale("ru"));
             if (z != null) f.setTimeZone(z);
             return f.format(d);
         }
 
-        private String time(Date d) { return fmt(is24 ? "H:mm" : "h:mm", d, null); }
+        private String time(Date d) { return fmt(is24 ? "HH:mm" : "h:mm", d, null); }
 
         private void reset() {
             p.setShader(null);
@@ -495,7 +495,7 @@ final class StandBy {
             p.setTypeface(Ui.SEMI);
             p.setTextSize(h * 0.06f);
             p.setColor(col);
-            c.drawText(fmt("EEE", now, null).toUpperCase(Locale.ENGLISH), w * 0.05f, h * 0.13f, p);
+            c.drawText(fmt("EEE", now, null).toUpperCase(new Locale("ru")), w * 0.05f, h * 0.13f, p);
             p.setColor(0xFFFFFFFF);
             p.setTypeface(Ui.D_SEMI);
             p.setTextSize(h * 0.11f);
@@ -615,7 +615,7 @@ final class StandBy {
 
         private void floatFace(Canvas c, float w, float h, Date now) {
             int col = accent(style);
-            String hh = fmt(is24 ? "H" : "h", now, null), mm = fmt("mm", now, null);
+            String hh = fmt(is24 ? "HH" : "h", now, null), mm = fmt("mm", now, null);
             String digits = hh + mm;
             int n = digits.length();
             rounded(h * 0.98f);
@@ -663,7 +663,7 @@ final class StandBy {
                 p.setTextSize(h * 0.04f);
                 p.setColor(grey);
                 p.setAlpha(170);
-                center(c, fmt("EEE d MMM", now, null).toUpperCase(Locale.ENGLISH), w / 2f + dx, base + h * 0.09f);
+                center(c, fmt("EEE d MMM", now, null).toUpperCase(new Locale("ru")), w / 2f + dx, base + h * 0.09f);
             }
         }
 
@@ -741,7 +741,7 @@ final class StandBy {
             p.setTypeface(Ui.BOLD);
             p.setTextSize(h * 0.048f);
             p.setColor(white);
-            center(c, ellipsize(has ? title : "Not Playing", half * 2), rx, ar.bottom + h * 0.06f);
+            center(c, ellipsize(has ? title : "Нет воспроизведения", half * 2), rx, ar.bottom + h * 0.06f);
             p.setTypeface(Ui.MED);
             p.setTextSize(h * 0.037f);
             p.setColor(soft);
@@ -951,7 +951,7 @@ final class StandBy {
             p.setTextSize(h * 0.034f);
             p.setColor(0xFFFFFFFF);
             p.setTextAlign(Paint.Align.CENTER);
-            c.drawText(ellipsize(has ? title : "Not Playing", tw), card.centerX(), ar.bottom + h * 0.055f, p);
+            c.drawText(ellipsize(has ? title : "Нет воспроизведения", tw), card.centerX(), ar.bottom + h * 0.055f, p);
             p.setTypeface(Ui.MED);
             p.setTextSize(h * 0.027f);
             p.setColor(0xB3FFFFFF);
@@ -1047,7 +1047,7 @@ final class StandBy {
             p.setTypeface(Ui.BOLD);
             p.setTextSize(h * 0.04f);
             p.setColor(0xFFFFFFFF);
-            c.drawText(ellipsize(has ? title : "Not Playing", tw), tx, ar.top + as * 0.45f, p);
+            c.drawText(ellipsize(has ? title : "Нет воспроизведения", tw), tx, ar.top + as * 0.45f, p);
             p.setTypeface(Ui.MED);
             p.setTextSize(h * 0.032f);
             p.setColor(0xB3FFFFFF);
@@ -1097,6 +1097,11 @@ final class StandBy {
             if (x >= volBar.left - pad && x <= volBar.right + pad && Math.abs(y - volBar.centerY()) < pad) return 1;
             if (x >= seekBar.left - pad && x <= seekBar.right + pad && Math.abs(y - seekBar.centerY()) < pad && data.duration() > 0) return 2;
             return 0;
+        }
+
+        void cancelSlider(int zone) {
+            if(zone==1 && data!=null) data.volumeDone();
+            if(zone==2) seekShown=-1f;
         }
 
         void drag(int zone, float x, boolean done) {
@@ -1173,6 +1178,9 @@ final class StandBy {
          * Four widgets, never stretched: clock, calendar and weather as equal squares on top; the music player
          * runs the full width underneath. Centred on any screen.
          */
+        boolean dashboard;
+        int eventDays, eventMonth;
+        final RectF clockArea = new RectF(), dateArea = new RectF(), coverArea = new RectF();
         private void widgets(Canvas c, float w, float h, Date now) {
             float g = Math.min(w, h) * 0.035f;
             float sz = Math.min((w * 0.94f - 2 * g) / 3f, (h * 0.9f - g) / 1.6f);     // square side; music is 0.6 of it tall
@@ -1185,7 +1193,8 @@ final class StandBy {
             RectF music = new RectF(x0, y0 + sz + g, x0 + total, y0 + sz + g + mh);
             clockWidget(c, clock, now);
             calendarWidget(c, cal, now);
-            weatherWidget(c, wx);
+            if (!dashboard) weatherWidget(c, wx);
+            clockArea.set(clock); dateArea.set(cal);
             musicBar(c, music);
         }
 
@@ -1196,7 +1205,8 @@ final class StandBy {
             boolean has = title != null && !title.isEmpty();
             card(c, r, 0xFF1C1C1E);
             float H = r.height(), pad = H * 0.13f, as = H - 2 * pad;
-            RectF ar = new RectF(r.left + pad, r.top + pad, r.left + pad + as, r.top + pad + as);
+            ${&}
+            coverArea.set(ar);
             reset();
             if (has && art != null) {
                 android.graphics.BitmapShader sh = new android.graphics.BitmapShader(art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
@@ -1219,11 +1229,11 @@ final class StandBy {
             p.setTypeface(Ui.BOLD);
             p.setTextSize(H * 0.17f);
             p.setColor(0xFFFFFFFF);
-            c.drawText(ellipsize(has ? title : "Not Playing", tw), tx, r.top + pad + H * 0.15f, p);
+            c.drawText(ellipsize(has ? title : "Нет воспроизведения", tw), tx, r.top + pad + H * 0.15f, p);
             p.setTypeface(Ui.MED);
             p.setTextSize(H * 0.13f);
             p.setColor(0x99FFFFFF);
-            c.drawText(ellipsize(has && artist != null ? artist : "Music", tw), tx, r.top + pad + H * 0.33f, p);
+            c.drawText(ellipsize(has && artist != null ? artist : "Музыка", tw), tx, r.top + pad + H * 0.33f, p);
 
             long dur = data == null ? 0 : data.duration(), pos = data == null ? 0 : data.position();
             float sy = r.top + H * 0.70f, th = Math.max(2f, H * 0.03f);
@@ -1285,11 +1295,11 @@ final class StandBy {
             p.setTypeface(Ui.BOLD);
             p.setTextSize(H * 0.105f);
             p.setColor(0xFFFFFFFF);
-            c.drawText(ellipsize(has ? title : "Not Playing", tw), tx, r.top + pad + H * 0.09f, p);
+            c.drawText(ellipsize(has ? title : "Нет воспроизведения", tw), tx, r.top + pad + H * 0.09f, p);
             p.setTypeface(Ui.MED);
             p.setTextSize(H * 0.08f);
             p.setColor(0x99FFFFFF);
-            c.drawText(ellipsize(has && artist != null ? artist : "Music", tw), tx, r.top + pad + H * 0.2f, p);
+            c.drawText(ellipsize(has && artist != null ? artist : "Музыка", tw), tx, r.top + pad + H * 0.2f, p);
 
             // timeline (drag to move in the song)
             long dur = data == null ? 0 : data.duration(), pos = data == null ? 0 : data.position();
@@ -1376,11 +1386,11 @@ final class StandBy {
             p.setTextSize(in.height() * 0.075f);
             p.setColor(0xFFFF453A);
             p.setLetterSpacing(0.02f);
-            c.drawText(new SimpleDateFormat("MMMM", Locale.ENGLISH).format(k.getTime()).toUpperCase(Locale.ENGLISH), in.left, in.top + in.height() * 0.07f, p);
-            String[] wd = {"S", "M", "T", "W", "T", "F", "S"};
+            c.drawText(new SimpleDateFormat("LLLL", new Locale("ru")).format(k.getTime()).toUpperCase(new Locale("ru")), in.left, in.top + in.height() * 0.07f, p);
+            String[] wd = {"ПН","ВТ","СР","ЧТ","ПТ","СБ","ВС"};
             float cell = in.width() / 7f, y0 = in.top + in.height() * 0.21f;
             k.set(Calendar.DAY_OF_MONTH, 1);
-            int first = k.get(Calendar.DAY_OF_WEEK) - 1, days = k.getActualMaximum(Calendar.DAY_OF_MONTH);
+            int first = (k.get(Calendar.DAY_OF_WEEK) + 5) % 7, days = k.getActualMaximum(Calendar.DAY_OF_MONTH);
             int weeks = (first + days + 6) / 7;
             float row = (in.bottom - y0) / (weeks + 0.4f);
             reset();
@@ -1399,9 +1409,13 @@ final class StandBy {
                     p.setColor(0xFFFFFFFF);
                 } else {
                     p.setTypeface(Ui.SEMI);
-                    p.setColor(idx % 7 == 0 || idx % 7 == 6 ? 0x8CFFFFFF : 0xFFFFFFFF);
+                    p.setColor(idx % 7 >= 5 ? 0x8CFFFFFF : 0xFFFFFFFF);
                 }
                 center(c, String.valueOf(d), cx, cy);
+                if (dashboard && eventMonth == k.get(Calendar.YEAR)*12+k.get(Calendar.MONTH) && (eventDays & (1 << d)) != 0) {
+                    p.setColor(0xFF80C8FF);
+                    c.drawCircle(cx, cy + row * .38f, row * .065f, p);
+                }
             }
         }
 
@@ -1485,13 +1499,13 @@ final class StandBy {
             p.setTypeface(Ui.SEMI);
             p.setTextSize(r.height() * 0.075f);
             p.setColor(0xFFFFFFFF);
-            String tt = has ? title : "Not Playing";
+            String tt = has ? title : "Нет воспроизведения";
             fitWidth(tt, r.width() - 2 * pad);
             c.drawText(ellipsize(tt, r.width() - 2 * pad), r.left + pad, r.bottom - pad - r.height() * 0.11f, p);
             p.setTypeface(Ui.MED);
             p.setTextSize(r.height() * 0.06f);
             p.setColor(0x99FFFFFF);
-            String sub = has ? (artist == null ? "" : artist) : "Music";
+            String sub = has ? (artist == null ? "" : artist) : "Музыка";
             c.drawText(ellipsize(sub, r.width() - 2 * pad), r.left + pad, r.bottom - pad - r.height() * 0.02f, p);
         }
 

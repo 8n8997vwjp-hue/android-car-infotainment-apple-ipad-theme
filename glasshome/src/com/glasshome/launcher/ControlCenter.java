@@ -227,7 +227,7 @@ final class ControlCenter {
     void music() {
         if (veil == null) return;
         CharSequence t = host.title(), a = host.artist();
-        title.setText(t == null || t.length() == 0 ? "Not Playing" : t);
+        title.setText(t == null || t.length() == 0 ? "Нет воспроизведения" : t);
         artist.setText(a == null ? "" : a);
         Bitmap b = host.art();
         if (b != null) art.setImageBitmap(b); else art.setImageBitmap(Icons.glyphTile(Glyphs.MUSIC, 0xFFFF375F, Ui.dp(64)));
@@ -237,7 +237,7 @@ final class ControlCenter {
         String src = host.source();
         boolean bt = src == null || "Bluetooth".equals(src);
         outIcon.set(bt ? Glyphs.BT : Glyphs.SPEAKER);
-        outName.setText(src == null || src.isEmpty() ? "Car Speakers" : src);
+        outName.setText(src == null || src.isEmpty() ? "Динамики" : src);
         time();
         art.animate().scaleX(host.playing() ? 1f : 0.86f).scaleY(host.playing() ? 1f : 0.86f)
                 .setDuration(420).setInterpolator(new OvershootInterpolator(1.4f)).start();
@@ -245,13 +245,13 @@ final class ControlCenter {
 
     private void refresh() {
         Connectivity.State s = Connectivity.read(ctx);
-        wifi.set(s.wifi != Connectivity.OFF, s.wifi == Connectivity.CONNECTED ? (s.ssid != null ? s.ssid : "Connected")
-                : s.wifi == Connectivity.ON ? "Not Connected" : "Off");
-        bt.set(s.bt != Connectivity.OFF, s.bt == Connectivity.CONNECTED ? (s.btName != null ? s.btName : "Connected")
-                : s.bt == Connectivity.ON ? "Not Connected" : "Off");
+        wifi.set(s.wifi != Connectivity.OFF, s.wifi == Connectivity.CONNECTED ? (s.ssid != null ? s.ssid : "Подключено")
+                : s.wifi == Connectivity.ON ? "Нет связи" : "Выкл.");
+        bt.set(s.bt != Connectivity.OFF, s.bt == Connectivity.CONNECTED ? (s.btName != null ? s.btName : "Подключено")
+                : s.bt == Connectivity.ON ? "Нет связи" : "Выкл.");
         boolean g = gpsOn();
-        gps.set(g, g ? "Always On" : "Off");
-        cp.set(false, "Calls & Contacts");
+        gps.set(g, g ? "Всегда" : "Выкл.");
+        cp.set(false, "Звонки и контакты");
         dark.on(Theme.dark);
         night.on(NightDim.get(ctx).enabled());
         eq.on(AudioFx.on);
@@ -266,11 +266,11 @@ final class ControlCenter {
     private void build() {
         wifi = new Pill(Glyphs.WIFI, 0xFF0A84FF, "Wi-Fi");
         bt = new Pill(Glyphs.BT, 0xFF0A84FF, "Bluetooth");
-        gps = new Pill(Glyphs.NAV, 0xFF30D158, "Location");
-        cp = new Pill(Glyphs.PHONE, 0xFF30D158, "Phone");
+        gps = new Pill(Glyphs.NAV, 0xFF30D158, "Геопозиция");
+        cp = new Pill(Glyphs.PHONE, 0xFF30D158, "Телефон");
         wifi.tap(new Runnable() { @Override public void run() { setWifi(!wifiOn()); } }, new Runnable() { @Override public void run() { hide(); host.wifiSheet(); } });
         bt.tap(new Runnable() { @Override public void run() { setBt(!btOn()); } }, new Runnable() { @Override public void run() { hide(); host.btSheet(); } });
-        gps.tap(new Runnable() { @Override public void run() { GpsGuard.ensureOn(ctx); boolean g = gpsOn(); gps.set(g, g ? "Always On" : "Off"); } }, null);
+        gps.tap(new Runnable() { @Override public void run() { GpsGuard.ensureOn(ctx); boolean g = gpsOn(); gps.set(g, g ? "Всегда" : "Выкл."); } }, null);
         cp.tap(new Runnable() { @Override public void run() { hide(); host.phone(); } }, null);
         place(wifi.view, 0, 0, 2, 1);
         place(bt.view, 1, 0, 2, 1);
@@ -290,13 +290,13 @@ final class ControlCenter {
         });
         place(capsule(vol), 0, 5, 1, 2);
 
-        dark = new Circle(Glyphs.CRESCENT, 0xFF5E5CE6, "Dark Mode");
+        dark = new Circle(Glyphs.CRESCENT, 0xFF5E5CE6, "Тёмная тема");
         dark.tap(new Runnable() { @Override public void run() { Theme.toggle(); dark.on(Theme.dark); } }, null);
         Circle standby = new Circle(Glyphs.MOON, 0xFFFF9F0A, "StandBy");
         standby.tap(new Runnable() { @Override public void run() { hide(); host.standBy(); } }, null);
-        night = new Circle(Glyphs.SUN_CLOUD, 0xFFFF9F0A, "Auto Night");
+        night = new Circle(Glyphs.SUN_CLOUD, 0xFFFF9F0A, "Автоночь");
         night.tap(new Runnable() { @Override public void run() { NightDim n = NightDim.get(ctx); n.setEnabled(!n.enabled()); night.on(n.enabled()); } }, null);
-        eq = new Circle(Glyphs.EQ, 0xFFFF375F, "Equalizer");
+        eq = new Circle(Glyphs.EQ, 0xFFFF375F, "Эквалайзер");
         eq.tap(new Runnable() { @Override public void run() { AudioFx.setOn(!AudioFx.on); eq.on(AudioFx.on); Dock.refreshAll(); } },
                 new Runnable() { @Override public void run() { hide(); host.eqSheet(); } });
         place(dark.view, 2, 2, 1, 1);
@@ -304,14 +304,14 @@ final class ControlCenter {
         place(night.view, 2, 4, 1, 1);
         place(eq.view, 2, 5, 1, 1);
 
-        Circle lyrics = new Circle(Glyphs.QUOTE, 0xFF0A84FF, "Lyrics");
+        Circle lyrics = new Circle(Glyphs.QUOTE, 0xFF0A84FF, "Текст");
         lyrics.tap(new Runnable() { @Override public void run() { hide(); host.lyrics(); } }, null);
-        Circle settings = new Circle(Glyphs.GEAR, 0xFF8E8E93, "Settings");
+        Circle settings = new Circle(Glyphs.GEAR, 0xFF8E8E93, "Настройки");
         settings.tap(new Runnable() { @Override public void run() { hide(); host.settings(); } }, null);
         place(lyrics.view, 3, 2, 1, 1);
         place(settings.view, 3, 3, 1, 1);
-        Pill nav = new Pill(Glyphs.NAV, 0xFF0A84FF, "Navigation");
-        nav.set(false, "Maps");
+        Pill nav = new Pill(Glyphs.NAV, 0xFF0A84FF, "Навигация");
+        nav.set(false, "Карты");
         nav.tap(new Runnable() { @Override public void run() { hide(); host.nav(); } }, null);
         place(nav.view, 3, 4, 2, 1);
     }
@@ -622,7 +622,7 @@ final class ControlCenter {
 
     private void setWifi(boolean on) {
         try { ((WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE)).setWifiEnabled(on); } catch (Exception ignored) {}
-        wifi.set(on, on ? "Turning On…" : "Off");
+        wifi.set(on, on ? "Включение…" : "Выкл.");
         wifi.view.postDelayed(new Runnable() { @Override public void run() { if (veil != null) refresh(); } }, 2500);
     }
 
@@ -632,7 +632,7 @@ final class ControlCenter {
 
     private void setBt(boolean on) {
         try { BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter(); if (a != null) { if (on) a.enable(); else a.disable(); } } catch (Exception ignored) {}
-        bt.set(on, on ? "Turning On…" : "Off");
+        bt.set(on, on ? "Включение…" : "Выкл.");
         bt.view.postDelayed(new Runnable() { @Override public void run() { if (veil != null) refresh(); } }, 2500);
     }
 

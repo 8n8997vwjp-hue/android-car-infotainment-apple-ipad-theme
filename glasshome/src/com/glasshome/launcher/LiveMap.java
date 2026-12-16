@@ -87,7 +87,7 @@ final class LiveMap extends View {
         Bitmap b = MEM.get(key);
         Long at = G_AT.get(key);
         if (b != null && at != null && SystemClock.elapsedRealtime() - at < 5 * 60_000L) return b;
-        if (!Traffic.usable(getContext())) return b;
+        if (dashboard || !Traffic.usable(getContext())) return b;
         synchronized (loading) { if (loading.size() > 12 || !loading.add(key)) return b; }
         POOL.execute(new Runnable() {
             @Override public void run() {
@@ -151,7 +151,6 @@ final class LiveMap extends View {
         final String key = z + "_" + x + "_" + y;
         Bitmap b = MEM.get(key);
         if (b != null) return b;
-        if (SystemClock.elapsedRealtime() < failedUntil) return null;
         synchronized (loading) { if (loading.size() > 12 || !loading.add(key)) return null; }
         final File dir = new File(getContext().getApplicationContext().getCacheDir(), "osmtiles");
         POOL.execute(new Runnable() {
@@ -159,7 +158,8 @@ final class LiveMap extends View {
                 try {
                     if (!dir.exists()) dir.mkdirs();
                     File f = new File(dir, key + ".png");
-                    if (!f.exists() || System.currentTimeMillis() - f.lastModified() > 30L * 86_400_000L) {
+                    if (SystemClock.elapsedRealtime() < failedUntil && !f.exists()) return;
+                    if (SystemClock.elapsedRealtime() >= failedUntil && (!f.exists() || System.currentTimeMillis() - f.lastModified() > 30L * 86_400_000L)) try {
                         HttpURLConnection c = (HttpURLConnection) new URL("https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png").openConnection();
                         c.setConnectTimeout(8000);
                         c.setReadTimeout(8000);
@@ -174,6 +174,9 @@ final class LiveMap extends View {
                         in.close();
                         tmp.renameTo(f);
                         trimDisk(dir);
+                    } catch (java.io.IOException offline) {
+                        failedUntil = SystemClock.elapsedRealtime()+10000;
+                        if (!f.exists()) return;
                     }
                     BitmapFactory.Options o = new BitmapFactory.Options();
                     o.inPreferredConfig = Bitmap.Config.RGB_565;
@@ -285,6 +288,7 @@ final class LiveMap extends View {
         return true;
     }
 
+    boolean dashboard;
     LiveMap(Context c) {
         super(c);
         touchSetup(c);
@@ -373,14 +377,15 @@ final class LiveMap extends View {
 
     @Override protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight();
-        boolean night = Theme.dark;
+        boolean night = dashboard || Theme.dark;
         c.drawColor(night ? 0xFF1E2126 : 0xFFE9E7E2);
         Location l = last;
+        if (dashboard && l != null && System.currentTimeMillis()-l.getTime()>120000) l=null;
         if (l == null) {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(Ui.dp(15));
             text.setColor(night ? 0x99FFFFFF : 0x99000000);
-            c.drawText("Waiting for GPS\u2026", w / 2f, h * 0.55f, text);
+            c.drawText("Ожидание GPS\u2026", w / 2f, h * 0.55f, text);
             text.setTextSize(Ui.dp(10));
             postInvalidateDelayed(1000);
             return;
@@ -427,7 +432,7 @@ final class LiveMap extends View {
         int n = 1 << z;
         int x0 = (int) Math.floor((px - rad) / TILE), x1 = (int) Math.floor((px + rad) / TILE);
         int y0 = (int) Math.floor((py - rad) / TILE), y1 = (int) Math.floor((py + rad) / TILE);
-        boolean google = GoogleTiles.usable(getContext());
+        boolean google = !dashboard && GoogleTiles.usable(getContext());
         String pre = google ? (night ? "g1_" : "g0_") : "";
         tp.setColorFilter(google ? null : night ? NIGHT : DAY);              // Google's map is styled already
         if (google) GoogleTiles.refreshCopyright(showLat, showLon, z, night);
@@ -518,7 +523,7 @@ final class LiveMap extends View {
             c.restore();
         }
         // live traffic (TomTom, free): only the slow and jammed stretches, orange / red, on top -- like Google's route
-        if (Traffic.usable(getContext())) {
+        if (!dashboard && Traffic.usable(getContext())) {
             for (int ty = Math.max(0, y0); ty <= Math.min(n - 1, y1); ty++) {
                 for (int tx = x0; tx <= x1; tx++) {
                     Bitmap tb = ttile(z, ((tx % n) + n) % n, ty, night);
@@ -579,8 +584,8 @@ final class LiveMap extends View {
             c.drawPath(ar, dot);
             text.setTextAlign(Paint.Align.RIGHT);
             text.setColor(night ? 0x80FFFFFF : 0x99000000);
-            c.drawText(credit(), w - Ui.dp(10), h - Ui.dp(8), text);
-            if (isShown()) postInvalidateDelayed(33);
+            c.drawText(credit(), w - (dashboard ? w*.11f : Ui.dp(10)), h - (dashboard ? h*.06f : Ui.dp(8)), text);
+            if (isShown() && getWindowVisibility()==VISIBLE) postInvalidateDelayed(dashboard ? (speed > 1 ? 100 : 2000) : 33);
             return;
         }
         // you, parked: Apple's puck -- a heading beam, white ring, blue dot
@@ -600,14 +605,15 @@ final class LiveMap extends View {
 
         text.setTextAlign(Paint.Align.RIGHT);
         text.setColor(night ? 0x80FFFFFF : 0x99000000);
-        c.drawText(credit(), w - Ui.dp(10), h - Ui.dp(8), text);
+        c.drawText(credit(), w - (dashboard ? w*.11f : Ui.dp(10)), h - (dashboard ? h*.06f : Ui.dp(8)), text);
 
-        if (isShown()) postInvalidateDelayed(speed > 1.0f || RouteHub.busy ? 33 : 250);
+        if (isShown() && getWindowVisibility()==VISIBLE) postInvalidateDelayed(dashboard ? (speed > 1 ? 100 : 2000) : speed > 1.0f || RouteHub.busy ? 33 : 250);
     }
 
     private String credit() {
-        String base = GoogleTiles.usable(getContext()) ? GoogleTiles.copyright : "\u00A9 OpenStreetMap";
-        return Traffic.usable(getContext()) ? base + "  \u00B7  Traffic \u00A9 TomTom" : base;
+        if (dashboard) return "© OpenStreetMap contributors";
+        String base = !dashboard && GoogleTiles.usable(getContext()) ? GoogleTiles.copyright : "\u00A9 OpenStreetMap";
+        return !dashboard && Traffic.usable(getContext()) ? base + "  \u00B7  Traffic \u00A9 TomTom" : base;
     }
 
     @Override protected void onWindowVisibilityChanged(int v) {

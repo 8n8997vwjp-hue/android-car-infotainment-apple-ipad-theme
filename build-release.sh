@@ -17,6 +17,7 @@ rm -f "$R"/glasshome/assets/welcome-car.png "$R"/glasshome/assets/welcome-intro.
 rm -rf "$R/glasswalls/assets/picks"
 echo "release" > "$R/glasshome/assets/release.txt"
 GH_SRC="$R/glasshome" GH_APK="release/Apple-iPad-Theme.apk" GH_BUILD="$R/build" bash build.sh
+if [ "${XRAY_ONLY:-0}" = 1 ]; then exit 0; fi
 GW_SRC="$R/glasswalls" GW_APK="release/iPad-Wallpapers.apk" GW_BUILD="$R/build-walls" bash build-walls.sh
 cat > release/HOW-TO-INSTALL.txt <<'TXT'
 Apple iPad Theme for Android car head units

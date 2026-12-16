@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
     private static final int ICON = 112;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private Dashboard dashboard;
     private View home, apps, musicView;
     private PhoneScreen phone;
     private Tw tw;
@@ -811,15 +812,18 @@ public class MainActivity extends Activity {
             }
         });
         musicView = buildMusicScreen();
-        root.addView(home, new FrameLayout.LayoutParams(-1, -1));
+        
         appearance = new AppearanceScreen(this);
         gallery = new StandByGallery(this);
+        // Keep the original media/phone bindings, without attaching the grid or its Dock.
+        if (!isPanel()) home = dashboard = new Dashboard(this);
+        root.addView(home, new FrameLayout.LayoutParams(-1,-1));
         Theme.markPage(gallery.view);
         StandBy.data = new StandBy.Data() {
             @Override public String temp() { String t = tempTv.getText().toString(); return t.startsWith("--") ? "" : t; }
             @Override public String place() { String t = placeTv.getText().toString(); return "Weather".equals(t) ? "" : t; }
             @Override public int weatherGlyph() { return weatherGlyph.glyph; }
-            @Override public String songTitle() { String t = titleTv.getText().toString(); return "Not playing".equals(t) ? "" : t; }
+            @Override public String songTitle() { String t = titleTv.getText().toString(); return "Нет воспроизведения".equals(t) ? "" : t; }
             @Override public String songArtist() { return artistTv.getText().toString(); }
             @Override public Bitmap songArt() { return nowArt; }
             @Override public boolean playing() { return playGlyph.glyph == Glyphs.PAUSE; }
@@ -860,7 +864,7 @@ public class MainActivity extends Activity {
         }
         // the weather that touches the icons (splashes, snow caps, lightning, fog): over every page, takes no touches
         weatherFront = new WeatherFront(this, weatherLayer, root);
-        root.addView(weatherFront, new FrameLayout.LayoutParams(-1, -1));
+        if (dashboard == null) root.addView(weatherFront, new FrameLayout.LayoutParams(-1, -1));
         android.util.Log.i("GlassHome", "screen built in " + (SystemClock.elapsedRealtime() - startedAt) + " ms");
         setContentView(root);
         Theme.listener = themeListener;
@@ -940,6 +944,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if(dashboard!=null) dashboard.resume();
         Fit.apply(this);
         resumed = true;
         hideBars();
@@ -976,6 +981,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        if(dashboard!=null) dashboard.pause();
         if (keys != null) keys.hide();                     // leaving for an app: the keyboard goes too
         ui.removeCallbacks(netLoop);
         resumed = false;
@@ -1098,6 +1104,7 @@ public class MainActivity extends Activity {
         if (setup != null && setup.showing()) { setup.hide(); return; }
         if (cc != null && cc.showing()) { cc.hide(); return; }
         if (gallery.showing()) { gallery.stop(); return; }
+        if (dashboard!=null && dashboard.face.style==StandBy.DIGITAL) {dashboard.digital(false);return;}
         if (appsBack()) return;
         if (connect != null && connect.showing()) { connect.close(); return; }
         if (eq != null && eq.showing()) { closeEq(); return; }
@@ -1123,6 +1130,7 @@ public class MainActivity extends Activity {
     }
 
     private void showHome() {
+        if(dashboard!=null) dashboard.digital(false);
         if (search != null && search.getText().length() > 0) search.setText("");
         InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (im != null && search != null) im.hideSoftInputFromWindow(search.getWindowToken(), 0);
@@ -1149,7 +1157,24 @@ public class MainActivity extends Activity {
         show(appearance.view);
     }
 
-    private void showApps() {
+    private boolean tryPackage(String pkg) {
+        try {
+            Intent i=getPackageManager().getLaunchIntentForPackage(pkg);
+            if(i!=null){showHome();startActivity(i);return true;}
+        }catch(RuntimeException ignored){}
+        return false;
+    }
+    void yandexMaps(){
+        if(!tryPackage("ru.yandex.yandexmaps") && !tryPackage("ru.yandex.yandexnavi") && !tryPackage("com.mapswithme.maps.pro"))
+            show(navScreen.view);
+    }
+    void yandexMusic(){
+        if(!tryPackage("ru.yandex.music")){
+            Toast.makeText(this,"Яндекс Музыка не установлена",Toast.LENGTH_SHORT).show();
+            openMusicApp();
+        }
+    }
+    void showApps() {
         searchMode(false);
         show(apps);
         library.showing();
@@ -1189,7 +1214,7 @@ public class MainActivity extends Activity {
         if (a == MotionEvent.ACTION_DOWN) {
             ccY0 = e.getRawY();
             ccTrack = ccY0 < Ui.dp(36) && !overlayOpen() && !gallery.showing() && (cc == null || !cc.showing())
-                    && !on(homeClock, e);              // a swipe down on the time switches the clock, not the Control Center
+                    && (dashboard != null || !on(homeClock, e));              // a swipe down on the time switches the clock, not the Control Center
         } else if (ccTrack && a == MotionEvent.ACTION_MOVE && e.getRawY() - ccY0 > Ui.dp(60)) {
             ccTrack = false;
             swTracking = false;
@@ -1202,7 +1227,7 @@ public class MainActivity extends Activity {
         if (a == MotionEvent.ACTION_DOWN) {
             swX = e.getRawX(); swY = e.getRawY(); swT = e.getEventTime(); swTaken = false;
             int dockTop = getWindow().getDecorView().getHeight() - Dock.heightPx() - Ui.dp(8);
-            swTracking = (onHome || onMusic) && swY < dockTop && !overlayOpen()
+            swTracking = ((dashboard==null && onHome) || onMusic) && swY < dockTop && !overlayOpen()
                     && !draggable(getWindow().getDecorView(), (int) swX, (int) swY);
         } else if (swTracking && a == MotionEvent.ACTION_MOVE && !swTaken) {
             float dx = e.getRawX() - swX, dy = e.getRawY() - swY;
@@ -1351,7 +1376,7 @@ public class MainActivity extends Activity {
     private void dockAction(String k) {
         switch (k) {
             case Dock.HOME: showHome(); break;
-            case Dock.NAV: show(navScreen.view); break;
+            case Dock.NAV: yandexMaps(); break;
             case Dock.MUSIC: showMusicScreen(); break;
             case Dock.PHONE: showPhone(); break;
             case Dock.APPS: showApps(); break;
@@ -1419,7 +1444,7 @@ public class MainActivity extends Activity {
         sp.topMargin = Ui.dp(10);
         panel.addView(sl, sp);
         TextView name = Ui.text(this, 14, 0xB3FFFFFF, Ui.MED);
-        name.setText(brightness ? "Brightness" : "Volume");
+        name.setText(brightness ? "Яркость" : "Громкость");
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, -2);
         nl.topMargin = Ui.dp(10);
         panel.addView(name, nl);
@@ -1451,8 +1476,8 @@ public class MainActivity extends Activity {
     void appMenu(View anchor, final ComponentName cn) {
         PopupMenu m = new PopupMenu(this, anchor);
         final boolean on = Dock.has(this, cn);
-        m.getMenu().add(0, 1, 1, on ? "Remove from Dock" : "Add to Dock");
-        m.getMenu().add(0, 2, 2, "App info");
+        m.getMenu().add(0, 1, 1, on ? "Убрать с панели" : "На панель");
+        m.getMenu().add(0, 2, 2, "О приложении");
         m.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override public boolean onMenuItemClick(android.view.MenuItem mi) {
                 if (mi.getItemId() == 1) {
@@ -1477,7 +1502,7 @@ public class MainActivity extends Activity {
         final boolean isPhone = "com.tw.bt".equals(a.cn.getPackageName());
         TextView l = Ui.text(this, 19, WHITE, Ui.MED);
         l.setGravity(Gravity.CENTER);
-        l.setText(isPhone ? "Phone" : "com.dofun.carsetting".equals(a.cn.getPackageName()) ? "Car" : a.label);
+        l.setText(isPhone ? "Телефон" : "com.dofun.carsetting".equals(a.cn.getPackageName()) ? "Car" : a.label);
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2);
         ll.topMargin = Ui.dp(10);
         t.addView(l, ll);
@@ -1577,7 +1602,7 @@ public class MainActivity extends Activity {
         speedTv.setMinWidth(Math.round(speedTv.getPaint().measureText("188 km/h")) + Ui.dp(4));
         st.addView(speedTv);
         TextView sl = Ui.text(this, 16, Ui.DIM, Ui.REG);
-        sl.setText("Speed");
+        sl.setText("Скорость");
         st.addView(sl);
         topRow.addView(speed);
 
@@ -1727,7 +1752,7 @@ public class MainActivity extends Activity {
             @Override public void eqSheet() { MainActivity.this.eqSheet().show(); }
             @Override public void lyrics() { showMusicScreen(); if (musicView != null && listenerAllowed) setMusicView(2); }
             @Override public void settings() { showAppearance(); }
-            @Override public void nav() { if (navScreen != null) show(navScreen.view); }
+            @Override public void nav() { if (navScreen != null) yandexMaps(); }
             @Override public void apps() { showApps(); }
             @Override public void phone() { showPhone(); }
             @Override public CharSequence title() { return ccTitle; }
@@ -2000,7 +2025,7 @@ public class MainActivity extends Activity {
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.setPadding(0, Ui.dp(14), 0, 0);
         TextView un = Ui.text(this, 14, Ui.DIM, Ui.MED);
-        un.setText("UP NEXT");
+        un.setText("ДАЛЕЕ");
         un.setLetterSpacing(0.08f);
         queueHead1 = un;
         mid.addView(un);
@@ -2319,8 +2344,8 @@ public class MainActivity extends Activity {
         swList = new Ui.GlyphView(this, Glyphs.LIST, WHITE);
         swLyrics = new Ui.GlyphView(this, Glyphs.QUOTE, WHITE);
         swAll = new Ui.GlyphView(this, Glyphs.GRID, WHITE);
-        // two choices: everything together (cover, lyrics, Up Next -- "See All" opens the list wide) or lyrics only.
-        // The old list-only view added nothing that "See All" doesn't do better, so its button is gone.
+        // two choices: everything together (cover, lyrics, Up Next -- "Все" opens the list wide) or lyrics only.
+        // The old list-only view added nothing that "Все" doesn't do better, so its button is gone.
         for (final Ui.GlyphView g : new Ui.GlyphView[]{swAll, swLyrics}) {
             g.scale = 0.52f;
             g.setClickable(true);
@@ -2361,7 +2386,7 @@ public class MainActivity extends Activity {
         if (big == upNextBig || allRow == null || queuePanel2 == null || queuePanel2.getParent() != allRow
                 || allRow.getVisibility() != View.VISIBLE) return;
         upNextBig = big;
-        upNextToggle.setText(big ? "Less" : "See All");
+        upNextToggle.setText(big ? "Скрыть" : "Все");
         final View q = queuePanel2, art = artView2, ly = lyricsView;
         final int oldLeft = q.getLeft();
         final float shrink = 0.84f;
@@ -2414,7 +2439,7 @@ public class MainActivity extends Activity {
     /** Back to the normal sizes at once (switching views): no animation needed. */
     private void resetUpNext() {
         upNextBig = false;
-        if (upNextToggle != null) upNextToggle.setText("See All");
+        if (upNextToggle != null) upNextToggle.setText("Все");
         if (lyricsView != null) { lyricsView.animate().cancel(); lyricsView.setVisibility(View.VISIBLE); lyricsView.setAlpha(1f); }
         if (artView2 != null) { artView2.animate().cancel(); artView2.setScaleX(1f); artView2.setScaleY(1f); }
         if (queuePanel2 != null) { queuePanel2.animate().cancel(); queuePanel2.setTranslationX(0); }
@@ -2573,14 +2598,14 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams pl = lp(0, -1, 1);
         pl.leftMargin = Ui.dp(30);
         row.addView(panel, pl);
-        // header: "Up Next" ........ [See All]  -- in the all-in-one view the list can open wide, like YouTube Music
+        // header: "Далее" ........ [See All]  -- in the all-in-one view the list can open wide, like YouTube Music
         LinearLayout hr = new LinearLayout(this);
         hr.setGravity(Gravity.CENTER_VERTICAL);
         TextView h = Ui.text(this, 17, WHITE, Ui.BOLD);
-        h.setText("Up Next");
+        h.setText("Далее");
         hr.addView(h, lp(0, -2, 1));
         upNextToggle = Ui.text(this, 16, WHITE, Ui.SEMI);
-        upNextToggle.setText("See All");
+        upNextToggle.setText("Все");
         upNextToggle.setGravity(Gravity.CENTER);
         upNextToggle.setPadding(Ui.dp(20), 0, Ui.dp(20), 0);
         upNextToggle.setBackground(new Ui.Glass(Ui.dp(22), 0x33FFFFFF));
@@ -2614,7 +2639,7 @@ public class MainActivity extends Activity {
         return row;
     }
 
-    /** History on the left, the playing song in the middle, then the app's queue (or a "Next" tile) on the right. */
+    /** History on the left, the playing song in the middle, then the app's queue (or a "Далее" tile) on the right. */
     private void rebuildFlow() {
         if (flow == null) return;
         List<CoverFlow.Item> list = new ArrayList<>(songHistory);
@@ -2711,7 +2736,7 @@ public class MainActivity extends Activity {
         pill.addView(new Ui.GlyphView(this, Glyphs.SEARCH, Ui.DIM), sized(22, 22));
         search = new EditText(this);
         search.setBackground(null);
-        search.setHint("Search apps");
+        search.setHint("Поиск приложений");
         search.setHintTextColor(0x99FFFFFF);
         search.setTextColor(WHITE);
         search.setTextSize(20);
@@ -2773,7 +2798,7 @@ public class MainActivity extends Activity {
         search.setFocusableInTouchMode(false);
         pillRowCancel.setVisibility(View.GONE);
         cancel = Ui.text(this, 19, WHITE, Ui.MED);
-        cancel.setText("Cancel");
+        cancel.setText("Отмена");
         cancel.setPadding(Ui.dp(18), Ui.dp(10), Ui.dp(6), Ui.dp(10));
         cancel.setVisibility(View.GONE);
         cancel.setOnClickListener(new View.OnClickListener() {
@@ -2817,7 +2842,7 @@ public class MainActivity extends Activity {
     /** Glass Home's own iOS-style keyboard for app search; Search opens the first match. */
     private GlassKeyboard searchKeys() {
         if (keys == null) keys = new GlassKeyboard(this);
-        keys.attach(search, "Search", new Runnable() {
+        keys.attach(search, "Поиск", new Runnable() {
             @Override public void run() {
                 if (adapter != null && adapter.getCount() > 0) launch(adapter.get(0).cn);
             }
@@ -2939,6 +2964,7 @@ public class MainActivity extends Activity {
     }
 
     private void launch(ComponentName cn) {
+        if(dashboard!=null) showHome();
         try {
             Intent i = new Intent(Intent.ACTION_MAIN);
             i.addCategory(Intent.CATEGORY_LAUNCHER);
@@ -3002,7 +3028,7 @@ public class MainActivity extends Activity {
                 netDown = netDown == 0 ? down : netDown * 0.4f + down * 0.6f;   // a little smoothing, still live
                 netUp = netUp == 0 ? up : netUp * 0.4f + up * 0.6f;
                 boolean online = isOnline();
-                String txt = online ? "\u2193 " + rate(netDown) : "Offline";
+                String txt = online ? "\u2193 " + rate(netDown) : "Нет сети";
                 for (TextView t : netTvs) {
                     if (!txt.contentEquals(t.getText())) t.setText(txt);   // same text: no relayout of the whole screen
                     t.setTextColor(!online ? 0xFFFF9F0A : netDown > 50_000 ? 0xFF30D158 : Ui.DIM);   // green while data is flowing
@@ -3109,16 +3135,9 @@ public class MainActivity extends Activity {
 
     private void updateClock() {
         Date now = new Date();
-        String hm = new SimpleDateFormat("h:mm", Locale.US).format(now);
-        String ampm = new SimpleDateFormat("a", Locale.US).format(now);
-        String d = new SimpleDateFormat("EEE, MMM d", EN).format(now);
-        for (TextView t : barClocks) {
-            // 12-hour time with a smaller AM / PM after it
-            android.text.SpannableString sp = new android.text.SpannableString(hm + " " + ampm);
-            float rel = t.getTextSize() > Ui.dp(50) ? 0.3f : 0.7f;
-            sp.setSpan(new android.text.style.RelativeSizeSpan(rel), hm.length(), sp.length(), 0);
-            t.setText(sp);
-        }
+        String hm = new SimpleDateFormat("HH:mm", Locale.US).format(now);
+        String d = new SimpleDateFormat("EEE, d MMM", new Locale("ru")).format(now);
+        for (TextView t : barClocks) t.setText(hm);
         for (TextView t : barDates) t.setText(d);
         if (anaDay != null) {
             anaDay.setText(new SimpleDateFormat("EEEE", EN).format(now).toUpperCase(EN));
@@ -3174,10 +3193,10 @@ public class MainActivity extends Activity {
         Connectivity.State s = Connectivity.read(this);
         for (Ui.GlyphView g : wifiViews) g.setAlpha(s.wifi == Connectivity.CONNECTED ? 1f : s.wifi == Connectivity.ON ? 0.6f : 0.3f);
         for (Ui.GlyphView g : btViews) g.setAlpha(s.bt == Connectivity.CONNECTED ? 1f : s.bt == Connectivity.ON ? 0.6f : 0.3f);
-        if (wifiTile != null) wifiTile.set(s.wifi, s.wifi == Connectivity.OFF ? "Off"
-                : s.wifi == Connectivity.CONNECTED ? (s.ssid != null ? s.ssid : "Connected") : "Not Connected");
-        if (btTile != null) btTile.set(s.bt, s.bt == Connectivity.OFF ? "Off"
-                : s.bt == Connectivity.CONNECTED ? (s.btName != null ? s.btName : "Connected") : "Not Connected");
+        if (wifiTile != null) wifiTile.set(s.wifi, s.wifi == Connectivity.OFF ? "Выкл."
+                : s.wifi == Connectivity.CONNECTED ? (s.ssid != null ? s.ssid : "Подключено") : "Нет связи");
+        if (btTile != null) btTile.set(s.bt, s.bt == Connectivity.OFF ? "Выкл."
+                : s.bt == Connectivity.CONNECTED ? (s.btName != null ? s.btName : "Подключено") : "Нет связи");
     }
 
     /** Wi-Fi / Bluetooth changes: refresh now, and again shortly after, since Android settles the new state a moment later. */
@@ -3218,7 +3237,8 @@ public class MainActivity extends Activity {
     private final LocationListener gps = new LocationListener() {
         @Override public void onLocationChanged(Location l) {
             lastLoc = l;
-            LiveMap.feed(l);                              // the trip card's live map
+            LiveMap.feed(l);
+            if(dashboard!=null) dashboard.map.invalidate();                              // the trip card's live map
             NavHub.speed(l);                              // turn distance counts down between Maps' updates
             Theme.setLocation(l.getLatitude(), l.getLongitude());
             if (!weatherFromGps) fetchWeather();          // first real position: replace the default-place weather
@@ -3276,6 +3296,11 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        if(code==Agenda.REQUEST && dashboard!=null) {
+            if(dashboard.agenda.allowed()) dashboard.agenda.open();
+            else dashboard.agenda.message("Доступ к календарю отключён. Даты доступны без событий.");
+            return;
+        }
         if (resumed) startGps();
         if (setup != null) setup.refresh();
         Welcome.prepareFolders(this);
@@ -3293,7 +3318,7 @@ public class MainActivity extends Activity {
     /** Pick a video from anywhere (pen drive, phone, Downloads): it is copied into the Startup Video folder. */
     void chooseStartVideo() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("video/*").addCategory(Intent.CATEGORY_OPENABLE);
-        try { startActivityForResult(Intent.createChooser(i, "Start video"), PICK_VIDEO); }
+        try { startActivityForResult(Intent.createChooser(i, "Видео запуска"), PICK_VIDEO); }
         catch (Exception e) {
             Toast.makeText(this, "Copy a video into the folder GlassHome/Startup Video with a file manager", Toast.LENGTH_LONG).show();
         }
@@ -3619,7 +3644,7 @@ public class MainActivity extends Activity {
         return m.getDescription() == null ? null : m.getDescription().getIconUri();
     }
 
-    /** "Up Next" from the playing app's queue (YouTube Music, Spotify...). Bluetooth phones don't share theirs. */
+    /** "Далее" from the playing app's queue (YouTube Music, Spotify...). Bluetooth phones don't share theirs. */
     private String queueStamp = "";
 
     private void refreshQueue() { refreshQueue(false); }
@@ -3656,7 +3681,7 @@ public class MainActivity extends Activity {
         if (queue2 != null) {
             fillQueue(queue2, next, 40, 34);
             String src = sourceTv2 == null ? "" : sourceTv2.getText().toString();
-            upNextFrom.setText(src.isEmpty() || "Now Playing".equals(src) ? "" : "Playing from " + src);
+            upNextFrom.setText(src.isEmpty() || "Сейчас играет".equals(src) ? "" : "Playing from " + src);
             upNextFrom.setVisibility(upNextFrom.length() == 0 ? View.GONE : View.VISIBLE);
             boolean bt = controller == null || isBt(controller);
             queueEmpty2.setText(bt ? "Bluetooth doesn't share the phone's queue."
@@ -3872,7 +3897,7 @@ public class MainActivity extends Activity {
     private void showMusic(String title, String artist, Bitmap art, boolean playing, String forcedSource) {
         String main, sub;
         if (title == null) {
-            main = "Not playing";
+            main = "Нет воспроизведения";
             sub = listenerAllowed ? "Pick a song on your phone or open a music app" : "Tap to allow music info";
             playing = false;
         } else {
@@ -3956,7 +3981,7 @@ public class MainActivity extends Activity {
                 if ("com.android.bluetooth".equals(p)) src = "Bluetooth";
                 else try { src = String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(p, 0))); } catch (Exception ignored) {}
             }
-            sourceTv2.setText(title == null ? "Now Playing" : (src.isEmpty() ? "Now Playing" : src));
+            sourceTv2.setText(title == null ? "Сейчас играет" : (src.isEmpty() ? "Сейчас играет" : src));
             if (title == null) { progress2.set(0); timeRow2.setVisibility(View.INVISIBLE); }
         }
     }
@@ -4167,7 +4192,7 @@ public class MainActivity extends Activity {
 
 
     /** Music apps in the order they're preferred when nothing is playing. A phone on Bluetooth always comes first. */
-    static final String[] MUSIC_ORDER = {"com.google.android.apps.youtube.music", "com.google.android.youtube",
+    static final String[] MUSIC_ORDER = {"ru.yandex.music", "com.google.android.apps.youtube.music", "com.google.android.youtube",
             "com.spotify.music", "com.apple.android.music", "com.amazon.mp3", "com.tw.media"};
 
     /** A phone is connected for music (Bluetooth A2DP sink). */
@@ -4182,6 +4207,7 @@ public class MainActivity extends Activity {
 
     private void openMusicApp() {
         if (!listenerAllowed) {
+            Toast.makeText(this,"Разрешите iPad Theme доступ к уведомлениям для управления музыкой",Toast.LENGTH_LONG).show();
             try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); return; }
             catch (Exception ignored) {}
         }

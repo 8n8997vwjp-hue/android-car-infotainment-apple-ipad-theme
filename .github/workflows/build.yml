@@ -1,11 +1,11 @@
-name: Build original iPad Theme
+name: XRAY dashboard
 on:
   workflow_dispatch:
   push:
-    paths:
-      - '.github/workflows/build.yml'
+    branches: [dashboard-experiment]
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -31,15 +31,43 @@ jobs:
           mkdir -p tools/jdk/Contents
           ln -s "$JAVA_HOME" tools/jdk/Contents/Home
           ln -s "$ANDROID_HOME" tools/sdk
-      - name: Build original release
-        run: bash build-release.sh
-      - name: Verify APK signatures
+      - name: Build launcher only
+        env:
+          XRAY_ONLY: '1'
+          SIGNING_DATA: ${{ secrets.XRAY_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.XRAY_KEYSTORE_PASSWORD }}
         run: |
-          for apk in release/*.apk; do
-            "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$apk"
-          done
+          if [ -n "$SIGNING_DATA" ]; then
+            test -n "$KS_PASS"
+            printf '%s' "$SIGNING_DATA" | base64 -d > glasshome.jks
+          else
+            echo "::warning::Temporary signing key. Do not expect in-place upgrades."
+          fi
+          bash build-release.sh
+      - name: Check APK and compare signing certificates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          APK=release/Apple-iPad-Theme.apk
+          unzip -tq "$APK"
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee release/signature.txt
+          "$BT/aapt" dump badging "$APK" > release/manifest.txt
+          grep "^package: name='com.glasshome.launcher'" release/manifest.txt
+          grep "^sdkVersion:'21'" release/manifest.txt
+          sha256sum "$APK" | tee release/sha256.txt
+          if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16878665334/zip" > /tmp/old.zip && unzip -p /tmp/old.zip '*Apple-iPad-Theme.apk' > /tmp/old.apk; then
+            "$BT/apksigner" verify --print-certs /tmp/old.apk | tee release/previous.txt
+            if diff <(grep 'certificate SHA-256' release/signature.txt) <(grep 'certificate SHA-256' release/previous.txt); then
+              echo 'Certificate match'
+            else
+              echo 'Certificate mismatch'
+            fi
+          else
+            echo 'Previous artifact unavailable'
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: Apple-iPad-Theme
+          name: XRAY-Dashboard
           path: release/
           if-no-files-found: error

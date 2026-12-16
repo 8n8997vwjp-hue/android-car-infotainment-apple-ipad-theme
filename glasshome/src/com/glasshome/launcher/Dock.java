@@ -205,16 +205,16 @@ final class Dock extends FrameLayout {
 
     private static String sysName(String k) {
         switch (k) {
-            case HOME: return "Home";
-            case NAV: return "Navigation";
-            case MUSIC: return "Music";
-            case PHONE: return "Phone";
-            case DARK: return Theme.dark ? "Dark Mode: On" : "Dark Mode: Off";
-            case STANDBY: return "Screensaver";
-            case BRIGHT: return "Brightness";
-            case VOLUME: return "Volume";
-            case EQ: return AudioFx.on ? "Equalizer: " + AudioFx.presetName() : "Equalizer: Off";
-            case APPS: return "Apps";
+            case HOME: return "Домой";
+            case NAV: return "Навигация";
+            case MUSIC: return "Музыка";
+            case PHONE: return "Телефон";
+            case DARK: return Theme.dark ? "Тёмная тема вкл." : "Тёмная тема выкл.";
+            case STANDBY: return "Заставка";
+            case BRIGHT: return "Яркость";
+            case VOLUME: return "Громкость";
+            case EQ: return AudioFx.on ? "Equalizer: " + AudioFx.presetName() : "Эквалайзер выкл.";
+            case APPS: return "Приложения";
         }
         return k;
     }
@@ -325,7 +325,7 @@ final class Dock extends FrameLayout {
         m.getMenu().add(Menu.NONE, 3, 2, "Add apps… (long-press an app in Apps)");
         List<String> now = pinned(c);
         for (String k : new String[]{NAV, MUSIC, PHONE}) if (!now.contains(k)) m.getMenu().add(Menu.NONE, 10 + Arrays.asList(NAV, MUSIC, PHONE).indexOf(k), 3, "Add " + sysName(k));
-        m.getMenu().add(Menu.NONE, 2, 9, "Reset Dock");
+        m.getMenu().add(Menu.NONE, 2, 9, "Сброс панели");
         m.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override public boolean onMenuItemClick(MenuItem mi) {
                 int id = mi.getItemId();
@@ -334,7 +334,7 @@ final class Dock extends FrameLayout {
                 else if (id == 3) listener.pick(APPS);
                 else if (id >= 10 && id <= 12) {
                     List<String> l = pinned(c);
-                    if (l.size() >= MAX_PINNED) Toast.makeText(c, "The Dock is full", Toast.LENGTH_SHORT).show();
+                    if (l.size() >= MAX_PINNED) Toast.makeText(c, "Панель заполнена", Toast.LENGTH_SHORT).show();
                     else { l.add(new String[]{NAV, MUSIC, PHONE}[id - 10]); save(c, l); }
                 }
                 return true;
