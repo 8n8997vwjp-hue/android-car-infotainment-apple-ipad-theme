@@ -24,7 +24,9 @@ import java.util.WeakHashMap;
 final class Theme {
     private Theme() {}
 
-    static final int LIGHT = 0, DARK = 1, AUTO = 2;
+    static final int LIGHT = 0, DARK = 1, AUTO = 2, DUSK = 3;
+    static int palette = DARK;
+    static final long HALF_HOUR = 30L*60000;
     static final int SRC_SUN = 0, SRC_SCHEDULE = 1;
 
     interface Listener { void onTheme(boolean dark); }
@@ -50,7 +52,8 @@ final class Theme {
         overrideUntil = prefs.getLong("overrideUntil", 0);
         overrideDark = prefs.getBoolean("overrideDark", false);
         if (prefs.contains("lat")) { lat = prefs.getFloat("lat", 0); lon = prefs.getFloat("lon", 0); }
-        dark = compute(System.currentTimeMillis());
+        palette = resolve(System.currentTimeMillis());
+        dark = palette != LIGHT;
     }
 
     private static void save() {
@@ -72,18 +75,12 @@ final class Theme {
         refresh();
     }
 
-    /** Quick toggle. In Light / Dark it switches mode; in Automatic it overrides until the next automatic change. */
     static void toggle() {
-        long now = System.currentTimeMillis();
-        if (mode == AUTO) {
-            overrideDark = !dark;
-            overrideUntil = nextAutoChange(now);
-            if (overrideDark == autoDark(now)) overrideUntil = 0;
-        } else {
-            mode = dark ? LIGHT : DARK;
-        }
-        save();
-        refresh();
+        setMode(mode == AUTO ? LIGHT : mode == LIGHT ? DUSK : mode == DUSK ? DARK : AUTO);
+    }
+
+    static String label(int m) {
+        return m==LIGHT?"День":m==DUSK?"Сумерки":m==DARK?"Ночь":"Авто";
     }
 
     static boolean overriding() { return mode == AUTO && overrideUntil > System.currentTimeMillis(); }
@@ -102,18 +99,24 @@ final class Theme {
         if (prefs == null) return;
         long now = System.currentTimeMillis();
         if (overrideUntil != 0 && overrideUntil <= now) { overrideUntil = 0; save(); }
-        boolean d = compute(now);
-        if (d != dark) {
-            dark = d;
-            if (listener != null) listener.onTheme(d);
+        int next = resolve(now);
+        if(next != palette) {
+            palette = next;
+            dark = next != LIGHT;
+            if(listener != null) listener.onTheme(dark);
         }
     }
 
-    private static boolean compute(long now) {
-        if (mode == DARK) return true;
-        if (mode == LIGHT) return false;
-        if (overrideUntil > now) return overrideDark;
-        return autoDark(now);
+    static int resolve(long now) {
+        if(mode != AUTO) return mode;
+        if(overrideUntil > now) return overrideDark ? DARK : LIGHT;
+        int result = DARK;
+        for(long[] event : events(now)) {
+            long delta = now-event[0];
+            if(delta >= -HALF_HOUR && delta < HALF_HOUR) return DUSK;
+            if(delta>=0) result = event[1]==1 ? DARK : LIGHT;
+        }
+        return result;
     }
 
     // ------------------------------------------------------------ automatic: sunset to sunrise, or the schedule
@@ -155,7 +158,10 @@ final class Theme {
     }
 
     static long nextAutoChange(long now) {
-        for (long[] e : events(now)) if (e[0] > now) return e[0];
+        for (long[] e : events(now)) {
+            if(e[0]-HALF_HOUR>now)return e[0]-HALF_HOUR;
+            if(e[0]+HALF_HOUR>now)return e[0]+HALF_HOUR;
+        }
         return now + 12 * 3600000L;
     }
 

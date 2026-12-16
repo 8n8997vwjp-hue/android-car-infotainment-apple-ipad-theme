@@ -290,8 +290,10 @@ final class ControlCenter {
         });
         place(capsule(vol), 0, 5, 1, 2);
 
-        dark = new Circle(Glyphs.CRESCENT, 0xFF5E5CE6, "Тёмная тема");
-        dark.tap(new Runnable() { @Override public void run() { Theme.toggle(); dark.on(Theme.dark); } }, null);
+        dark = new Circle(Glyphs.CRESCENT, 0xFF5E5CE6, "Тема главного экрана");
+        dark.tap(new Runnable() { @Override public void run() { hide(); Theme.toggle();
+            android.widget.Toast.makeText(ctx,"Тема · "+Theme.label(Theme.mode),android.widget.Toast.LENGTH_SHORT).show();
+        } }, new Runnable(){@Override public void run(){hide();host.settings();}});
         Circle standby = new Circle(Glyphs.MOON, 0xFFFF9F0A, "StandBy");
         standby.tap(new Runnable() { @Override public void run() { hide(); host.standBy(); } }, null);
         night = new Circle(Glyphs.SUN_CLOUD, 0xFFFF9F0A, "Автоночь");

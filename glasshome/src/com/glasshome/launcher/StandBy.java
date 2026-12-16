@@ -378,10 +378,10 @@ final class StandBy {
             float w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
             Date now = new Date();
-            boolean red = night(style);
+            boolean red = !dashboard && night(style);
             if (red) c.saveLayer(0, 0, w, h, redLayer);
             reset();
-            p.setColor(0xFF000000);
+            p.setColor(dashboard && style==WIDGETS ? tone(0xFFE7E8EC,0xFF415670,0xFF000000) : 0xFF000000);
             c.drawRect(0, 0, w, h, p);
             switch (style) {
                 case WIDGETS: widgets(c, w, h, now); break;
@@ -1179,6 +1179,13 @@ final class StandBy {
          * runs the full width underneath. Centred on any screen.
          */
         boolean dashboard;
+        int palette=Theme.DARK;
+        private int tone(int day,int dusk,int night){
+            return !dashboard ? night : palette==Theme.LIGHT ? day : palette==Theme.DUSK ? dusk : night;
+        }
+        private int ink(){return tone(0xFF14161B,0xFFFFFCF6,0xFFFFFFFF);}
+        private int mutedInk(){return tone(0xFF656B76,0xFFDCE7F4,0x99FFFFFF);}
+        private int panel(){return tone(0xFFFEFEFF,0xFF627F9F,0xFF1C1C1E);}
         int eventDays, eventMonth;
         final RectF clockArea = new RectF(), dateArea = new RectF(), coverArea = new RectF();
         private void widgets(Canvas c, float w, float h, Date now) {
@@ -1203,7 +1210,7 @@ final class StandBy {
             Bitmap art = data == null ? null : data.songArt();
             String title = data == null ? "" : data.songTitle(), artist = data == null ? "" : data.songArtist();
             boolean has = title != null && !title.isEmpty();
-            card(c, r, 0xFF1C1C1E);
+            card(c, r, panel());
             float H = r.height(), pad = H * 0.13f, as = H - 2 * pad;
             RectF ar = new RectF(r.left + pad, r.top + pad, r.left + pad + as, r.top + pad + as);
             coverArea.set(ar);
@@ -1228,23 +1235,23 @@ final class StandBy {
             reset();
             p.setTypeface(Ui.BOLD);
             p.setTextSize(H * 0.17f);
-            p.setColor(0xFFFFFFFF);
-            c.drawText(ellipsize(has ? title : "Нет воспроизведения", tw), tx, r.top + pad + H * 0.15f, p);
+            p.setColor(ink());
+            c.drawText(ellipsize(has ? title : "Нет музыки", tw), tx, r.top + pad + H * 0.15f, p);
             p.setTypeface(Ui.MED);
             p.setTextSize(H * 0.13f);
-            p.setColor(0x99FFFFFF);
+            p.setColor(mutedInk());
             c.drawText(ellipsize(has && artist != null ? artist : "Музыка", tw), tx, r.top + pad + H * 0.33f, p);
 
             long dur = data == null ? 0 : data.duration(), pos = data == null ? 0 : data.position();
             float sy = r.top + H * 0.70f, th = Math.max(2f, H * 0.03f);
             seekBar.set(tx, sy - th / 2f, tx + tw, sy + th / 2f);
             float fr = seekShown >= 0 ? seekShown : dur > 0 ? Math.max(0f, Math.min(1f, pos / (float) dur)) : 0f;
-            bar(c, seekBar, fr, 0x40FFFFFF, 0xF2FFFFFF);
+            bar(c, seekBar, fr, tone(0x30000000,0x50FFFFFF,0x40FFFFFF), ink());
             if (dur > 0) {
                 reset();
                 p.setTypeface(Ui.SEMI);
                 p.setTextSize(H * 0.09f);
-                p.setColor(0x99FFFFFF);
+                p.setColor(mutedInk());
                 long at = seekShown >= 0 ? (long) (seekShown * dur) : pos;
                 c.drawText(MusicUi.time(at), tx, sy + H * 0.16f, p);
                 p.setTextAlign(Paint.Align.RIGHT);
@@ -1256,7 +1263,7 @@ final class StandBy {
             int[] glyphs = {Glyphs.PREV, playing ? Glyphs.PAUSE : Glyphs.PLAY, Glyphs.NEXT};
             for (int i = 0; i < 3; i++) {
                 float x = cx + (i - 1) * gap, sz = i == 1 ? gl * 1.3f : gl;
-                Glyphs.draw(c, glyphs[i], x - sz / 2f, cy - sz / 2f, sz, 0xFFFFFFFF);
+                Glyphs.draw(c, glyphs[i], x - sz / 2f, cy - sz / 2f, sz, ink());
                 hit[i].set(x - gap / 2f, cy - H * 0.3f, x + gap / 2f, cy + H * 0.3f);
             }
 
@@ -1264,9 +1271,9 @@ final class StandBy {
             volBar.set(vx0 + sp * 1.5f, cy - th / 2f, vx1 - sp * 1.7f, cy + th / 2f);
             if (SystemClock.uptimeMillis() > volHoldUntil) volShown = -1f;
             float vol = volShown >= 0 ? volShown : data == null ? 0 : data.volume();
-            bar(c, volBar, vol, 0x40FFFFFF, 0xF2FFFFFF);
-            Glyphs.draw(c, Glyphs.SPEAKER, vx0, cy - sp * 0.4f, sp * 0.8f, 0x99FFFFFF);
-            Glyphs.draw(c, Glyphs.SPEAKER, vx1 - sp * 1.2f, cy - sp * 0.6f, sp * 1.2f, 0x99FFFFFF);
+            bar(c, volBar, vol, tone(0x30000000,0x50FFFFFF,0x40FFFFFF), ink());
+            Glyphs.draw(c, Glyphs.SPEAKER, vx0, cy - sp * 0.4f, sp * 0.8f, mutedInk());
+            Glyphs.draw(c, Glyphs.SPEAKER, vx1 - sp * 1.2f, cy - sp * 0.6f, sp * 1.2f, mutedInk());
         }
 
         /** Wide music widget: cover left; title, artist, timeline, buttons and volume right (all work on the screensaver). */
@@ -1338,17 +1345,17 @@ final class StandBy {
         }
 
         private void clockWidget(Canvas c, RectF r, Date now) {
-            card(c, r, 0xFF1C1C1E);
+            card(c, r, panel());
             float cx = r.centerX(), cy = r.centerY(), rad = Math.min(r.width(), r.height()) * 0.42f;
             reset();
-            p.setColor(0xFF000000);
+            p.setColor(tone(0xFFF4F5F8,0xFF16273C,0xFF000000));
             c.drawCircle(cx, cy, rad, p);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
             for (int i = 0; i < 60; i++) {
                 if (i % 5 == 0) continue;
                 double a = Math.PI * 2 * i / 60;
-                p.setColor(0x4DFFFFFF);
+                p.setColor(tone(0x66000000,0x88FFFFFF,0x4DFFFFFF));
                 p.setStrokeWidth(rad * 0.012f);
                 c.drawLine(cx + (float) Math.sin(a) * rad * 0.90f, cy - (float) Math.cos(a) * rad * 0.90f,
                         cx + (float) Math.sin(a) * rad * 0.95f, cy - (float) Math.cos(a) * rad * 0.95f, p);
@@ -1356,7 +1363,7 @@ final class StandBy {
             reset();
             p.setTypeface(Ui.D_MED);
             p.setTextSize(rad * 0.2f);
-            p.setColor(0xFFFFFFFF);
+            p.setColor(ink());
             for (int i = 1; i <= 12; i++) {
                 double a = Math.PI * 2 * i / 12;
                 center(c, String.valueOf(i), cx + (float) Math.sin(a) * rad * 0.76f, cy - (float) Math.cos(a) * rad * 0.76f);
@@ -1365,8 +1372,8 @@ final class StandBy {
             k.setTime(now);
             // seconds with their fraction: the second hand sweeps smoothly like the iPhone, no tick
             float s = k.get(Calendar.SECOND) + k.get(Calendar.MILLISECOND) / 1000f, m = k.get(Calendar.MINUTE) + s / 60f, hr = k.get(Calendar.HOUR) + m / 60f;
-            hand(c, cx, cy, hr / 12f, rad * 0.48f, rad * 0.06f, 0xFFFFFFFF, true);
-            hand(c, cx, cy, m / 60f, rad * 0.76f, rad * 0.045f, 0xFFFFFFFF, true);
+            hand(c, cx, cy, hr / 12f, rad * 0.48f, rad * 0.06f, ink(), true);
+            hand(c, cx, cy, m / 60f, rad * 0.76f, rad * 0.045f, ink(), true);
             hand(c, cx, cy, s / 60f, rad * 0.84f, rad * 0.016f, 0xFFFF9F0A, false);
             reset();
             p.setColor(0xFFFF9F0A);
@@ -1376,7 +1383,7 @@ final class StandBy {
         }
 
         private void calendarWidget(Canvas c, RectF r, Date now) {
-            card(c, r, 0xFF1C1C1E);
+            card(c, r, panel());
             float pad = r.width() * 0.08f;
             RectF in = new RectF(r.left + pad, r.top + pad, r.right - pad, r.bottom - pad * 0.8f);
             Calendar k = Calendar.getInstance();
@@ -1384,7 +1391,7 @@ final class StandBy {
             reset();
             p.setTypeface(Ui.BOLD);
             p.setTextSize(in.height() * 0.075f);
-            p.setColor(0xFFFF453A);
+            p.setColor(tone(0xFFDE3029,0xFFFFD1B9,0xFFFF453A));
             p.setLetterSpacing(0.02f);
             c.drawText(new SimpleDateFormat("LLLL", new Locale("ru")).format(k.getTime()).toUpperCase(new Locale("ru")), in.left, in.top + in.height() * 0.07f, p);
             String[] wd = {"ПН","ВТ","СР","ЧТ","ПТ","СБ","ВС"};
@@ -1396,7 +1403,7 @@ final class StandBy {
             reset();
             p.setTypeface(Ui.SEMI);
             p.setTextSize(in.height() * 0.055f);
-            p.setColor(0x8CFFFFFF);
+            p.setColor(tone(0xFF747B88,0xFFCFDCEC,0x8CFFFFFF));
             for (int i = 0; i < 7; i++) center(c, wd[i], in.left + cell * (i + 0.5f), y0);
             p.setTextSize(in.height() * 0.068f);
             for (int d = 1; d <= days; d++) {
@@ -1409,11 +1416,11 @@ final class StandBy {
                     p.setColor(0xFFFFFFFF);
                 } else {
                     p.setTypeface(Ui.SEMI);
-                    p.setColor(idx % 7 >= 5 ? 0x8CFFFFFF : 0xFFFFFFFF);
+                    p.setColor(idx % 7 >= 5 ? tone(0xFF747B88,0xFFCFDCEC,0x8CFFFFFF) : ink());
                 }
                 center(c, String.valueOf(d), cx, cy);
                 if (dashboard && eventMonth == k.get(Calendar.YEAR)*12+k.get(Calendar.MONTH) && (eventDays & (1 << d)) != 0) {
-                    p.setColor(0xFF80C8FF);
+                    p.setColor(tone(0xFF0074D9,0xFFBDEFFF,0xFF80C8FF));
                     c.drawCircle(cx, cy + row * .38f, row * .065f, p);
                 }
             }

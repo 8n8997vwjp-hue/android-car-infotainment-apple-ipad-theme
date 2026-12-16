@@ -18,7 +18,7 @@ import java.util.Locale;
 final class AppearanceScreen {
     final LinearLayout view;
     private final MainActivity a;
-    private final Option[] options = new Option[3];
+    private final Option[] options = new Option[4];
     private final TextView status, info, scheduleHead, darkTime, lightTime, autoNote;
     private final TextView segSun, segCustom, back;
     private final LinearLayout autoCard;
@@ -57,12 +57,12 @@ final class AppearanceScreen {
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, 0, 1);
         rl.topMargin = Ui.dp(20);
         left.addView(row, rl);
-        String[] names = {"Светлая", "Тёмная", "Авто"};
-        int[] modes = {Theme.LIGHT, Theme.DARK, Theme.AUTO};
-        for (int i = 0; i < 3; i++) {
+        String[] names = {"День", "Сумерки", "Ночь", "Авто"};
+        int[] modes = {Theme.LIGHT, Theme.DUSK, Theme.DARK, Theme.AUTO};
+        for (int i = 0; i < modes.length; i++) {
             options[i] = new Option(a, modes[i], names[i]);
             LinearLayout.LayoutParams ol = MainActivity.lp(0, -1, 1);
-            if (i > 0) ol.leftMargin = Ui.dp(18);
+            if (i > 0) ol.leftMargin = Ui.dp(10);
             row.addView(options[i].box, ol);
         }
 
@@ -368,10 +368,11 @@ final class AppearanceScreen {
         long now = System.currentTimeMillis();
         for (Option o : options) o.set(o.mode == Theme.mode);
         boolean auto = Theme.mode == Theme.AUTO;
-        if (Theme.mode == Theme.LIGHT) status.setText("Всегда светлая");
-        else if (Theme.mode == Theme.DARK) status.setText("Всегда тёмная");
+        if (Theme.mode == Theme.DUSK) status.setText("Сумерки");
+        else if (Theme.mode == Theme.LIGHT) status.setText("Дневной режим");
+        else if (Theme.mode == Theme.DARK) status.setText("Ночной режим");
         else if (Theme.overriding()) status.setText((Theme.overrideDark ? "Тёмная" : "Светлая") + " until " + clock(Theme.overrideUntil) + ", then Automatic again");
-        else status.setText((Theme.dark ? "Тёмная до " : "Светлая до ") + clock(Theme.nextAutoChange(now)));
+        else status.setText((Theme.label(Theme.palette) + " до ") + clock(Theme.nextAutoChange(now)));
         back.setVisibility(Theme.overriding() ? View.VISIBLE : View.GONE);
 
         autoCard.setAlpha(auto ? 1f : 0.45f);
@@ -380,9 +381,9 @@ final class AppearanceScreen {
         segSun.setBackground(sun ? new Ui.Glass(Ui.dp(11), 0x4DFFFFFF) : null);
         segCustom.setBackground(sun ? null : new Ui.Glass(Ui.dp(11), 0x4DFFFFFF));
         long[] st = Theme.todaySun();
-        if (sun && st != null) info.setText("Восход сегодня в " + clock(st[0]) + ", sunset " + clock(st[1]) + ". Based on your location.");
+        if (sun && st != null) info.setText("Восход сегодня в " + clock(st[0]) + ", закат в " + clock(st[1]) + ". Сумерки ±30 минут.");
         else if (sun) info.setText("Пока нет координат, действует расписание ниже.");
-        else info.setText("Тёмная с " + minutes(Theme.darkStart) + " to " + minutes(Theme.lightStart) + " every day.");
+        else info.setText("Тёмная с " + minutes(Theme.darkStart) + " до " + minutes(Theme.lightStart) + ". Сумерки ±30 минут.");
         scheduleHead.setText(sun ? "РАСПИСАНИЕ БЕЗ GPS" : "РАСПИСАНИЕ");
         darkTime.setText(minutes(Theme.darkStart));
         lightTime.setText(minutes(Theme.lightStart));
@@ -450,11 +451,11 @@ final class AppearanceScreen {
 
         private void screen(Canvas c, RectF b, boolean dark) {
             p.setStyle(Paint.Style.FILL);
-            p.setColor(dark ? 0xFF000000 : 0xFFF2F2F7);
+            p.setColor(mode==Theme.DUSK?0xFF465F79:dark ? 0xFF000000 : 0xFFF2F2F7);
             c.drawRect(b, p);
             float pad = b.width() * 0.1f, cw = b.width() - pad * 2;
             RectF card = new RectF(b.left + pad, b.top + pad, b.left + pad + cw, b.top + pad + b.height() * 0.42f);
-            p.setColor(dark ? 0xFF2C2C2E : 0xFFFFFFFF);
+            p.setColor(mode==Theme.DUSK?0xFF829AB4:dark ? 0xFF2C2C2E : 0xFFFFFFFF);
             c.drawRoundRect(card, Ui.dp(10), Ui.dp(10), p);
             p.setColor(dark ? 0xFFFFFFFF : 0xFF000000);
             c.drawRoundRect(new RectF(card.left + pad * 0.6f, card.top + pad * 0.7f, card.left + cw * 0.6f, card.top + pad * 0.7f + Ui.dp(7)), Ui.dp(4), Ui.dp(4), p);

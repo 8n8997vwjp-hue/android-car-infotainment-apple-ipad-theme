@@ -3157,6 +3157,11 @@ public class MainActivity extends Activity {
                 root.addView(shot, new FrameLayout.LayoutParams(-1, -1));
             } catch (OutOfMemoryError ignored) {}
         }
+        if(dashboard!=null) {
+            dashboard.face.palette=dashboard.map.palette=Theme.palette;
+            dashboard.face.invalidate();
+            dashboard.map.invalidate();
+        }
         wallFilter(false);
         if (wifiTile != null) wifiTile.retheme();
         if (btTile != null) btTile.retheme();

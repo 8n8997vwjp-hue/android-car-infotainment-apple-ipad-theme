@@ -218,6 +218,9 @@ final class LiveMap extends View {
             2.6f, 0, 0, 0, -582,
             2.6f, 0, 0, 0, -572,
             0, 0, 0, 1, 0});
+    int palette=Theme.DARK;
+    private static final ColorMatrixColorFilter DUSK = new ColorMatrixColorFilter(new float[]{
+        1.34f,0,0,0,-160, 0,1.19f,0,0,-103, 0,0,1.02f,0,-46, 0,0,0,1,0});
     private static final ColorMatrixColorFilter DAY;
     static {
         ColorMatrix m = new ColorMatrix();
@@ -389,7 +392,8 @@ final class LiveMap extends View {
 
     @Override protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight();
-        boolean night = dashboard || Theme.dark;
+        boolean night = dashboard ? palette!=Theme.LIGHT : Theme.dark;
+        ColorMatrixColorFilter tiles = dashboard && palette==Theme.DUSK ? DUSK : night ? NIGHT : DAY;
         c.drawColor(night ? 0xFF1E2126 : 0xFFE9E7E2);
         Location l = last;
         if(dashboard && !permitted)l=null;
@@ -402,7 +406,7 @@ final class LiveMap extends View {
             if(dashboard){
                 Bitmap world=tile(0,0,0);
                 if(world!=null){
-                    tp.setColorFilter(NIGHT);
+                    tp.setColorFilter(tiles);
                     c.drawBitmap(world,null,new RectF(0,0,w,h),tp);
                 }
                 mapStatus(c,permitted?"Ищем местоположение":"Нет доступа к геопозиции");
@@ -458,7 +462,7 @@ final class LiveMap extends View {
         int y0 = (int) Math.floor((py - rad) / TILE), y1 = (int) Math.floor((py + rad) / TILE);
         boolean google = !dashboard && GoogleTiles.usable(getContext());
         String pre = google ? (night ? "g1_" : "g0_") : "";
-        tp.setColorFilter(google ? null : night ? NIGHT : DAY);              // Google's map is styled already
+        tp.setColorFilter(google ? null : tiles);              // Google's map is styled already
         if (google) GoogleTiles.refreshCopyright(showLat, showLon, z, night);
         for (int ty = Math.max(0, y0); ty <= Math.min(n - 1, y1); ty++) {
             for (int tx = x0; tx <= x1; tx++) {
